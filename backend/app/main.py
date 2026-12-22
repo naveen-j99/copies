@@ -15,8 +15,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import inspect
 
-from app import auth
 from app.database import DATABASE_URL, engine
+from app.routers import auth
 from app.seed import seed_from_env
 from app.services import configured_services
 

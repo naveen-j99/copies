@@ -1,8 +1,39 @@
+import { useEffect, useState } from "react";
 import { NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import SignIn from "@/screens/SignIn";
 import Tasks from "@/screens/Tasks";
 import TaskDetail from "@/screens/TaskDetail";
+import { api } from "@/api/client";
+
+// AC-003 / NFR-003: the dashboard route is only reachable with a valid session. The
+// guard checks GET /auth/me before any screen behind it renders, and renders nothing
+// of the dashboard while that check is in flight or once it has failed.
+type GuardStatus = "checking" | "authed" | "unauthed";
+
+function RequireAuth() {
+  const [status, setStatus] = useState<GuardStatus>("checking");
+
+  useEffect(() => {
+    let active = true;
+    api
+      .GET("/auth/me")
+      .then(({ data, error }) => {
+        if (!active) return;
+        setStatus(data && !error ? "authed" : "unauthed");
+      })
+      .catch(() => {
+        if (active) setStatus("unauthed");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (status === "checking") return null;
+  if (status === "unauthed") return <Navigate to="/sign-in" replace />;
+  return <Outlet />;
+}
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   [
@@ -48,9 +79,11 @@ export default function App() {
   return (
     <Routes>
       <Route path="/sign-in" element={<SignIn />} />
-      <Route element={<Shell />}>
-        <Route path="/tasks" element={<Tasks />} />
-        <Route path="/task-detail" element={<TaskDetail />} />
+      <Route element={<RequireAuth />}>
+        <Route element={<Shell />}>
+          <Route path="/tasks" element={<Tasks />} />
+          <Route path="/task-detail" element={<TaskDetail />} />
+        </Route>
       </Route>
       <Route path="*" element={<Navigate to="/sign-in" replace />} />
     </Routes>

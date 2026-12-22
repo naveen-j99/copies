@@ -12,6 +12,7 @@
           "Auth"
         ],
         "summary": "Login",
+        "description": "AC-001: correct credentials sign the owner in. AC-002: a wrong email or password\ngets the same generic error either way (NFR-004).",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -34,6 +35,9 @@
               }
             }
           },
+          "401": {
+            "description": "Wrong email or password."
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -53,6 +57,7 @@
           "Auth"
         ],
         "summary": "Me",
+        "description": "AC-003: only a valid session resolves an identity; no session or an invalid one\nis refused (NFR-003), which is what lets the SPA guard the dashboard route.",
         "operationId": "me_auth_me_get",
         "responses": {
           "200": {
@@ -60,10 +65,13 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CurrentUser"
+                  "$ref": "#/components/schemas/OwnerIdentity"
                 }
               }
             }
+          },
+          "401": {
+            "description": "Sign in first."
           }
         },
         "security": [
@@ -96,29 +104,6 @@
   },
   "components": {
     "schemas": {
-      "CurrentUser": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "email": {
-            "type": "string",
-            "title": "Email"
-          },
-          "role": {
-            "type": "string",
-            "title": "Role"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "email",
-          "role"
-        ],
-        "title": "CurrentUser"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -148,7 +133,8 @@
           "email",
           "password"
         ],
-        "title": "LoginRequest"
+        "title": "LoginRequest",
+        "description": "POST /auth/login: the owner's email and password."
       },
       "LoginResponse": {
         "properties": {
@@ -161,7 +147,32 @@
         "required": [
           "token"
         ],
-        "title": "LoginResponse"
+        "title": "LoginResponse",
+        "description": "POST /auth/login: the opaque session token to send back as a bearer token.\n\n\"token\", not \"access_token\": one word reads the same in camelCase, and it is a name\nthe platform's smoke check looks for."
+      },
+      "OwnerIdentity": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role"
+        ],
+        "title": "OwnerIdentity",
+        "description": "GET /auth/me: the signed-in owner, for the SPA to guard the dashboard route."
       },
       "ValidationError": {
         "properties": {

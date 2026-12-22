@@ -13,7 +13,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Login */
+        /**
+         * Login
+         * @description AC-001: correct credentials sign the owner in. AC-002: a wrong email or password
+         *     gets the same generic error either way (NFR-004).
+         */
         post: operations["login_auth_login_post"];
         delete?: never;
         options?: never;
@@ -28,7 +32,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Me */
+        /**
+         * Me
+         * @description AC-003: only a valid session resolves an identity; no session or an invalid one
+         *     is refused (NFR-003), which is what lets the SPA guard the dashboard route.
+         */
         get: operations["me_auth_me_get"];
         put?: never;
         post?: never;
@@ -62,31 +70,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** CurrentUser */
-        CurrentUser: {
-            /** Id */
-            id: string;
-            /** Email */
-            email: string;
-            /** Role */
-            role: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
-        /** LoginRequest */
+        /**
+         * LoginRequest
+         * @description POST /auth/login: the owner's email and password.
+         */
         LoginRequest: {
             /** Email */
             email: string;
             /** Password */
             password: string;
         };
-        /** LoginResponse */
+        /**
+         * LoginResponse
+         * @description POST /auth/login: the opaque session token to send back as a bearer token.
+         *
+         *     "token", not "access_token": one word reads the same in camelCase, and it is a name
+         *     the platform's smoke check looks for.
+         */
         LoginResponse: {
             /** Token */
             token: string;
+        };
+        /**
+         * OwnerIdentity
+         * @description GET /auth/me: the signed-in owner, for the SPA to guard the dashboard route.
+         */
+        OwnerIdentity: {
+            /** Id */
+            id: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -128,6 +148,13 @@ export interface operations {
                     "application/json": components["schemas"]["LoginResponse"];
                 };
             };
+            /** @description Wrong email or password. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -154,8 +181,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CurrentUser"];
+                    "application/json": components["schemas"]["OwnerIdentity"];
                 };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

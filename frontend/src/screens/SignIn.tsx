@@ -6,6 +6,8 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
 const { Button, Card, CardContent, Input, Label, Badge } = UI;
 
@@ -54,7 +56,7 @@ export default function Screen() {
   const busy = status === "submitting";
   const done = status === "success";
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (busy || done) return;
     const next = {};
@@ -70,18 +72,19 @@ export default function Screen() {
     }
     setFormError(null);
     setStatus("submitting");
-    const t = setTimeout(() => {
-      if (password.length >= 8) {
-        setStatus("success");
-        const t2 = setTimeout(() => navigate("tasks"), 900);
-        timers.current.push(t2);
-      } else {
-        setStatus("idle");
-        setFailed((n) => n + 1);
-        setFormError("That email and password do not match. Both are case sensitive.");
-      }
-    }, 900);
-    timers.current.push(t);
+    const { data, error } = await api.POST("/auth/login", {
+      body: { email: value, password },
+    });
+    if (error || !data) {
+      setStatus("idle");
+      setFailed((n) => n + 1);
+      setFormError("That email and password do not match. Both are case sensitive.");
+      return;
+    }
+    setSessionToken(data.token);
+    setStatus("success");
+    const t2 = setTimeout(() => navigate("tasks"), 900);
+    timers.current.push(t2);
   }
 
   const fieldClass =
