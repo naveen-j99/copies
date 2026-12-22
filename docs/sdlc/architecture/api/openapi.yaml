@@ -2,6 +2,278 @@
 openapi: 3.1.0
 info:
   title: copies
-  version: architecture-v0
+  version: architecture-v1
   description: Designed API from the approved architecture (not extracted from code).
-paths: {}
+paths:
+  /auth/login:
+    post:
+      summary: Verify owner email/password and issue an opaque session token in the
+        response body. Generic error on failure.
+      description: Verify owner email/password and issue an opaque session token in
+        the response body. Generic error on failure.
+      operationId: post_auth_login
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ email, password }'
+      responses:
+        '200':
+          description: '200 { token, expires_at } | 401 { error: ''Invalid email or
+            password'' }'
+  /auth/logout:
+    post:
+      summary: Revoke the current session so the owner must sign in again.
+      description: Revoke the current session so the owner must sign in again.
+      operationId: post_auth_logout
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'Authorization: Bearer <token>'
+      responses:
+        '200':
+          description: 204 No Content
+      security:
+      - bearerAuth: []
+  /auth/me:
+    get:
+      summary: Return current owner identity if the session is valid; used by the
+        SPA to guard the dashboard route.
+      description: Return current owner identity if the session is valid; used by
+        the SPA to guard the dashboard route.
+      operationId: get_auth_me
+      parameters: []
+      responses:
+        '200':
+          description: 200 { owner_id, email } | 401
+      security:
+      - bearerAuth: []
+  /reminders:
+    get:
+      summary: Return open, non-dismissed tasks whose due date has arrived or passed,
+        for in-app reminder badges.
+      description: Return open, non-dismissed tasks whose due date has arrived or
+        passed, for in-app reminder badges.
+      operationId: get_reminders
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { task_id, title, due_date } ]
+      security:
+      - bearerAuth: []
+  /reminders/{task_id}/dismiss:
+    post:
+      summary: Dismiss the in-app reminder for a task without completing it.
+      description: Dismiss the in-app reminder for a task without completing it.
+      operationId: post_reminders_task_id_dismiss
+      parameters:
+      - name: task_id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 'Authorization: Bearer <token>'
+      responses:
+        '200':
+          description: 204 No Content
+      security:
+      - bearerAuth: []
+  /tasks:
+    get:
+      summary: List all of the owner's tasks with due dates and completed status for
+        the dashboard.
+      description: List all of the owner's tasks with due dates and completed status
+        for the dashboard.
+      operationId: get_tasks
+      parameters: []
+      responses:
+        '200':
+          description: 200 [ { id, title, notes, due_date, completed } ]
+      security:
+      - bearerAuth: []
+    post:
+      summary: Create a task; title required, notes and due date optional; created
+        as not completed.
+      description: Create a task; title required, notes and due date optional; created
+        as not completed.
+      operationId: post_tasks
+      parameters: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ title, notes?, due_date? }'
+      responses:
+        '200':
+          description: '201 { task } | 422 { error: ''Title is required'' }'
+      security:
+      - bearerAuth: []
+  /tasks/{id}:
+    get:
+      summary: Fetch a single task owned by the signed-in owner.
+      description: Fetch a single task owned by the signed-in owner.
+      operationId: get_tasks_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 200 { task } | 404
+      security:
+      - bearerAuth: []
+    put:
+      summary: Edit a task's title, notes and due date; title required.
+      description: Edit a task's title, notes and due date; title required.
+      operationId: put_tasks_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ title, notes?, due_date? }'
+      responses:
+        '200':
+          description: '200 { task } | 422 { error: ''Title is required'' }'
+      security:
+      - bearerAuth: []
+    delete:
+      summary: Delete a task after client-side confirmation.
+      description: Delete a task after client-side confirmation.
+      operationId: delete_tasks_id
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: 204 No Content | 404
+      security:
+      - bearerAuth: []
+  /tasks/{id}/status:
+    patch:
+      summary: Mark a task complete or reopen it.
+      description: Mark a task complete or reopen it.
+      operationId: patch_tasks_id_status
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              description: '{ completed: true|false }'
+      responses:
+        '200':
+          description: 200 { task }
+      security:
+      - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    owner:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        password_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - email
+      - password_hash
+      - created_at
+    session:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+        token_hash:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - owner_id
+      - token_hash
+      - created_at
+      - expires_at
+    task:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        owner_id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        notes:
+          type: string
+        due_date:
+          type: string
+          format: date-time
+        completed:
+          type: boolean
+        reminder_dismissed_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      required:
+      - id
+      - owner_id
+      - title
+      - completed
+      - created_at
+      - updated_at
