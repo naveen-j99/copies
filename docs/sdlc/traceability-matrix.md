@@ -9,9 +9,9 @@ Built from recorded links, not written by a model: requirement key → plan item
 <!-- sdlc:auto:start matrix -->
 | Requirement | Epic | Title | Plan items | Sprint | Design | Code | Commits | Ticket | Test step | Tests | Result | AC tests | Deployed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US-001 | EPIC-001 | Sign in to access private tasks | US-001 | 1 | GET /auth/me, POST /auth/login, api, db, owner, session, spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-002 | EPIC-001 | Owner credentials stored securely | US-002 | 1 | api, db, owner | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-003 | EPIC-001 | Sign out and session expiry | US-003 | 1 | GET /auth/me, POST /auth/logout, api, session, spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-001 | EPIC-001 | Sign in to access private tasks | US-001 | 1 | GET /auth/me, POST /auth/login, api, db, owner, session, spa | backend/app/errors.py, backend/app/main.py, backend/app/routers/auth.py, backend/app/schemas.py, backend/tests/integration/test_us001_signin.py +7 more | 6257e96 | delivered | succeeded | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-002 | EPIC-001 | Owner credentials stored securely | US-002 | 1 | api, db, owner | backend/tests/integration/test_us002_owner_credentials.py, frontend/playwright.config.ts, frontend/src/api/openapi.json, frontend/src/api/schema.ts, frontend/src/blocks/auth-form.tsx +19 more | 3fa57d3 | delivered | succeeded | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-003 | EPIC-001 | Sign out and session expiry | US-003 | 1 | GET /auth/me, POST /auth/logout, api, session, spa | .env.example, README.md, backend/alembic/versions/0002_sessions.py, backend/app/auth.py, backend/app/models.py +12 more | 565c068 | delivered | succeeded | 0 | No tests | 0/2 tested · 0/2 passing | — |
 | US-004 | EPIC-002 | Create a task | US-004 | 2 | GET /tasks, POST /tasks, api, db, spa, task | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
 | US-005 | EPIC-002 | Edit a task | US-005 | 2 | GET /tasks/{id}, PUT /tasks/{id}, api, db, spa, task | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
 | US-006 | EPIC-002 | Mark a task complete or reopen it | US-006 | 2 | PATCH /tasks/{id}/status, api, spa, task | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
