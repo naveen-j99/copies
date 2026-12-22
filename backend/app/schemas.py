@@ -30,3 +30,34 @@ class UserRead(ApiModel):
     id: str
     email: str
     role: str
+
+
+class LoginRequest(ApiModel):
+    """POST /auth/login: the owner's email and password."""
+
+    email: str
+    password: str
+
+
+class LoginResponse(ApiModel):
+    """POST /auth/login: the opaque session token to send back as a bearer token.
+
+    "token", not "access_token": one word reads the same in camelCase, and it is a name
+    the platform's smoke check looks for.
+    """
+
+    token: str
+
+
+class OwnerIdentity(ApiModel):
+    """GET /auth/me: the signed-in owner, for the SPA to guard the dashboard route."""
+
+    id: str
+    email: str
+    role: str
+
+
+class LogoutResponse(ApiModel):
+    """POST /auth/logout: confirms the current session was revoked (AC-006)."""
+
+    revoked: bool = True

@@ -1,20 +1,31 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
-/* eslint-disable @typescript-eslint/no-unused-vars */
+
 import React from "react";
 
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { setSessionToken } from "@/lib/api";
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const { Button, Card, CardContent, Input, Label, Badge } = UI;
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
+
 const { Check, X, Clock, AlertCircle, CheckCircle } = Icons;
 
 const SESSION_LOG = [
-  { id: "s-204", label: "Signed out on this device", when: "22 Dec 2026, 14:32", detail: "Chrome, MacBook Air" },
-  { id: "s-203", label: "Session expired after 30 min idle", when: "21 Dec 2026, 09:47", detail: "Safari, iPhone" },
+  {
+    id: "s-204",
+    label: "Signed out on this device",
+    when: "22 Dec 2026, 14:32",
+    detail: "Chrome, MacBook Air",
+  },
+  {
+    id: "s-203",
+    label: "Session expired after 30 min idle",
+    when: "21 Dec 2026, 09:47",
+    detail: "Safari, iPhone",
+  },
   { id: "s-202", label: "Signed in", when: "20 Dec 2026, 08:05", detail: "Chrome, MacBook Air" },
 ];
 
@@ -29,7 +40,6 @@ export default function Screen() {
   const navigate = useNavigate();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [showPassword, setShowPassword] = React.useState(false);
   const [errors, setErrors] = React.useState({});
   const [formError, setFormError] = React.useState(null);
   const [status, setStatus] = React.useState("idle");
@@ -46,7 +56,7 @@ export default function Screen() {
   const busy = status === "submitting";
   const done = status === "success";
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
     if (busy || done) return;
     const next = {};
@@ -62,18 +72,19 @@ export default function Screen() {
     }
     setFormError(null);
     setStatus("submitting");
-    const t = setTimeout(() => {
-      if (password.length >= 8) {
-        setStatus("success");
-        const t2 = setTimeout(() => navigate("tasks"), 900);
-        timers.current.push(t2);
-      } else {
-        setStatus("idle");
-        setFailed((n) => n + 1);
-        setFormError("That email and password do not match. Both are case sensitive.");
-      }
-    }, 900);
-    timers.current.push(t);
+    const { data, error } = await api.POST("/auth/login", {
+      body: { email: value, password },
+    });
+    if (error || !data) {
+      setStatus("idle");
+      setFailed((n) => n + 1);
+      setFormError("That email and password do not match. Both are case sensitive.");
+      return;
+    }
+    setSessionToken(data.token);
+    setStatus("success");
+    const t2 = setTimeout(() => navigate("tasks"), 900);
+    timers.current.push(t2);
   }
 
   const fieldClass =
@@ -129,12 +140,15 @@ export default function Screen() {
 
       <main className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 px-6 py-12 lg:grid-cols-12">
         <section className="lg:col-span-7">
-          <h1 className="text-[32px] font-semibold leading-tight tracking-tight" style={{ color: fg }}>
+          <h1
+            className="text-[32px] font-semibold leading-tight tracking-tight"
+            style={{ color: fg }}
+          >
             Sign in to your task list
           </h1>
           <p className="mt-3 max-w-[52ch] text-[15px] leading-[1.6]" style={{ color: muted }}>
-            Your tasks, notes and due dates are visible only after you sign in. Everything stays on this
-            single owner account.
+            Your tasks, notes and due dates are visible only after you sign in. Everything stays on
+            this single owner account.
           </p>
 
           {expiredNotice && !done && (
@@ -142,10 +156,14 @@ export default function Screen() {
               className="cp-slide mt-6 flex items-start gap-3 rounded-[3px] px-3 py-3"
               style={{ backgroundColor: "rgba(16, 41, 45, 0.06)", border: `1px solid ${line}` }}
             >
-              <Clock className="mt-[2px] h-4 w-4 shrink-0" aria-hidden="true" style={{ color: fg }} />
+              <Clock
+                className="mt-[2px] h-4 w-4 shrink-0"
+                aria-hidden="true"
+                style={{ color: fg }}
+              />
               <p className="flex-1 text-[13px] leading-[1.5]" style={{ color: fg }}>
-                Your last session expired after 30 minutes idle, so you were brought back here. Nothing was
-                lost.
+                Your last session expired after 30 minutes idle, so you were brought back here.
+                Nothing was lost.
               </p>
               <button
                 type="button"
@@ -163,13 +181,18 @@ export default function Screen() {
             className="cp-rise mt-6 rounded-[3px] border-0"
             style={{
               backgroundColor: surface,
-              boxShadow: "rgba(16, 41, 45, 0.08) 0px 1px 2px 0px, rgb(226, 224, 214) 0px 0px 0px 1px",
+              boxShadow:
+                "rgba(16, 41, 45, 0.08) 0px 1px 2px 0px, rgb(226, 224, 214) 0px 0px 0px 1px",
             }}
           >
             <CardContent className="p-6">
               {done ? (
                 <div className="py-6 text-center">
-                  <CheckCircle className="mx-auto h-6 w-6" aria-hidden="true" style={{ color: fg }} />
+                  <CheckCircle
+                    className="mx-auto h-6 w-6"
+                    aria-hidden="true"
+                    style={{ color: fg }}
+                  />
                   <h2 className="mt-3 text-[17px] font-semibold" style={{ color: fg }}>
                     Signed in
                   </h2>
@@ -192,7 +215,11 @@ export default function Screen() {
                         border: `1px solid ${brand.accentColor}`,
                       }}
                     >
-                      <AlertCircle className="mt-[2px] h-4 w-4 shrink-0" aria-hidden="true" style={{ color: brand.accentColor }} />
+                      <AlertCircle
+                        className="mt-[2px] h-4 w-4 shrink-0"
+                        aria-hidden="true"
+                        style={{ color: brand.accentColor }}
+                      />
                       <div>
                         <p className="text-[13px] font-medium leading-[1.5]" style={{ color: fg }}>
                           {formError}
@@ -201,15 +228,19 @@ export default function Screen() {
                           className="mt-1 text-[12px]"
                           style={{ color: muted, fontVariantNumeric: "tabular-nums" }}
                         >
-                          {failed} failed {failed === 1 ? "attempt" : "attempts"} in this visit. Your email is
-                          kept so you only retype the password.
+                          {failed} failed {failed === 1 ? "attempt" : "attempts"} in this visit.
+                          Your email is kept so you only retype the password.
                         </p>
                       </div>
                     </div>
                   )}
 
                   <div className="mt-6">
-                    <Label htmlFor="owner-email" className="block text-[13px] font-medium" style={{ color: fg }}>
+                    <Label
+                      htmlFor="owner-email"
+                      className="block text-[13px] font-medium"
+                      style={{ color: fg }}
+                    >
                       Email
                     </Label>
                     <p id="owner-email-help" className="mt-1 text-[12px]" style={{ color: muted }}>
@@ -223,12 +254,18 @@ export default function Screen() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       aria-invalid={errors.email ? "true" : undefined}
-                      aria-describedby={errors.email ? "owner-email-help owner-email-error" : "owner-email-help"}
+                      aria-describedby={
+                        errors.email ? "owner-email-help owner-email-error" : "owner-email-help"
+                      }
                       className={`${fieldClass} mt-2`}
                       style={fieldStyle(Boolean(errors.email))}
                     />
                     {errors.email && (
-                      <p id="owner-email-error" className="cp-slide mt-2 text-[12px] font-medium" style={{ color: brand.accentColor }}>
+                      <p
+                        id="owner-email-error"
+                        className="cp-slide mt-2 text-[12px] font-medium"
+                        style={{ color: brand.accentColor }}
+                      >
                         {errors.email}
                       </p>
                     )}
@@ -236,37 +273,43 @@ export default function Screen() {
 
                   <div className="mt-6">
                     <div className="flex items-center justify-between gap-3">
-                      <Label htmlFor="owner-password" className="block text-[13px] font-medium" style={{ color: fg }}>
+                      <Label
+                        htmlFor="owner-password"
+                        className="block text-[13px] font-medium"
+                        style={{ color: fg }}
+                      >
                         Password
                       </Label>
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="cp-ctl cp-press rounded-full px-3 py-2 text-[12px] font-medium"
-                        style={{ color: fg, backgroundColor: "rgba(16, 41, 45, 0.06)" }}
-                      >
-                        {showPassword ? "Hide password" : "Show password"}
-                      </button>
                     </div>
-                    <p id="owner-password-help" className="mt-1 text-[12px]" style={{ color: muted }}>
+                    <p
+                      id="owner-password-help"
+                      className="mt-1 text-[12px]"
+                      style={{ color: muted }}
+                    >
                       At least 8 characters. Stored hashed on the server.
                     </p>
                     <Input
                       id="owner-password"
                       name="password"
-                      type={showPassword ? "text" : "password"}
+                      type="password"
                       autoComplete="current-password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       aria-invalid={errors.password ? "true" : undefined}
                       aria-describedby={
-                        errors.password ? "owner-password-help owner-password-error" : "owner-password-help"
+                        errors.password
+                          ? "owner-password-help owner-password-error"
+                          : "owner-password-help"
                       }
                       className={`${fieldClass} mt-2`}
                       style={fieldStyle(Boolean(errors.password))}
                     />
                     {errors.password && (
-                      <p id="owner-password-error" className="cp-slide mt-2 text-[12px] font-medium" style={{ color: brand.accentColor }}>
+                      <p
+                        id="owner-password-error"
+                        className="cp-slide mt-2 text-[12px] font-medium"
+                        style={{ color: brand.accentColor }}
+                      >
                         {errors.password}
                       </p>
                     )}
@@ -288,15 +331,18 @@ export default function Screen() {
                       <span
                         aria-hidden="true"
                         className="cp-spin h-4 w-4 rounded-full border-2 border-transparent"
-                        style={{ borderTopColor: brand.backgroundColor, borderRightColor: brand.backgroundColor }}
+                        style={{
+                          borderTopColor: brand.backgroundColor,
+                          borderRightColor: brand.backgroundColor,
+                        }}
                       />
                     )}
                     {busy ? "Checking your details" : "Sign in"}
                   </Button>
 
                   <p className="mt-3 text-[12px] leading-[1.5]" style={{ color: muted }}>
-                    Forgotten the password? It is reset from the server console where the owner account was
-                    created, not from this page.
+                    Forgotten the password? It is reset from the server console where the owner
+                    account was created, not from this page.
                   </p>
                 </form>
               )}
@@ -325,7 +371,10 @@ export default function Screen() {
                     aria-hidden="true"
                     style={{ color: brand.backgroundColor, opacity: 0.8 }}
                   />
-                  <span className="text-[13px] leading-[1.6]" style={{ color: brand.backgroundColor, opacity: 0.86 }}>
+                  <span
+                    className="text-[13px] leading-[1.6]"
+                    style={{ color: brand.backgroundColor, opacity: 0.86 }}
+                  >
                     {item}
                   </span>
                 </li>
@@ -334,7 +383,10 @@ export default function Screen() {
 
             <div className="my-6" style={{ borderTop: "1px solid rgba(245, 244, 238, 0.18)" }} />
 
-            <h3 className="text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: brand.backgroundColor, opacity: 0.6 }}>
+            <h3
+              className="text-[12px] font-semibold uppercase tracking-[0.08em]"
+              style={{ color: brand.backgroundColor, opacity: 0.6 }}
+            >
               Session ledger
             </h3>
             <ul className="mt-3" style={{ fontVariantNumeric: "tabular-nums" }}>
@@ -345,20 +397,32 @@ export default function Screen() {
                   style={{ borderTop: i === 0 ? "none" : "1px solid rgba(245, 244, 238, 0.14)" }}
                 >
                   <div>
-                    <p className="text-[13px] leading-[1.5]" style={{ color: brand.backgroundColor }}>
+                    <p
+                      className="text-[13px] leading-[1.5]"
+                      style={{ color: brand.backgroundColor }}
+                    >
                       {entry.label}
                     </p>
-                    <p className="text-[11px]" style={{ color: brand.backgroundColor, opacity: 0.6 }}>
+                    <p
+                      className="text-[11px]"
+                      style={{ color: brand.backgroundColor, opacity: 0.6 }}
+                    >
                       {entry.detail}
                     </p>
                   </div>
-                  <p className="shrink-0 text-[12px]" style={{ color: brand.backgroundColor, opacity: 0.74 }}>
+                  <p
+                    className="shrink-0 text-[12px]"
+                    style={{ color: brand.backgroundColor, opacity: 0.74 }}
+                  >
                     {entry.when}
                   </p>
                 </li>
               ))}
             </ul>
-            <p className="mt-3 text-[11px] leading-[1.5]" style={{ color: brand.backgroundColor, opacity: 0.56 }}>
+            <p
+              className="mt-3 text-[11px] leading-[1.5]"
+              style={{ color: brand.backgroundColor, opacity: 0.56 }}
+            >
               Shown from this browser only. Sign in to see the full history.
             </p>
           </div>

@@ -12,7 +12,7 @@ platform always sets it.
 
 import os
 import secrets
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Annotated, Any
 from uuid import uuid4
 
@@ -25,11 +25,12 @@ from sqlalchemy.orm import Session
 
 from app.api_model import ApiModel
 from app.database import get_db
+from app.models import Session as SessionRecord
 from app.models import User
+from app.services import create_session, find_session, is_session_active, touch_session
 
 ADMIN_ROLE = "admin"
 USER_ROLE = "user"
-TOKEN_LIFETIME = timedelta(hours=12)
 
 _ALGORITHM = "HS256"
 _SECRET = os.getenv("JWT_SECRET_KEY") or secrets.token_urlsafe(32)
@@ -90,13 +91,16 @@ def ensure_user(session: Session, *, email: str, password: str, role: str) -> bo
     return True
 
 
-def issue_token(user: User) -> str:
-    now = datetime.now(UTC)
+def issue_token(db: Session, user: User) -> str:
+    """Signs the owner in by opening a new session (app/services.py) and returning an
+    opaque bearer token that names it. The session, not the token's own lifetime,
+    decides whether the token still grants access (AC-006, AC-007)."""
+    session_row = create_session(db, str(getattr(user, _KEY)))
     claims = {
         "sub": str(getattr(user, _KEY)),
+        "sid": session_row.id,
         "role": user.role,
-        "iat": now,
-        "exp": now + TOKEN_LIFETIME,
+        "iat": datetime.now(UTC),
     }
     return jwt.encode(claims, _SECRET, algorithm=_ALGORITHM)
 
@@ -109,18 +113,36 @@ def _refused() -> HTTPException:
     )
 
 
+def current_session(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+    session: Annotated[Session, Depends(get_db)],
+) -> SessionRecord:
+    """The session behind the bearer token, refused the same generic way whether it is
+    missing, malformed, signed out of (AC-006) or idle past the inactivity timeout
+    (AC-007). Add `Depends(current_session)` to a route that must act on the session
+    itself, such as sign-out; a route that only needs the owner's identity uses
+    `current_user`."""
+    if credentials is None:
+        raise _refused()
+    try:
+        claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
+        session_id = str(claims["sid"])
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
+        raise _refused() from None
+    session_row = find_session(session, session_id)
+    if session_row is None or not is_session_active(session_row):
+        raise _refused()
+    touch_session(session, session_row)
+    return session_row
+
+
 def current_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     session: Annotated[Session, Depends(get_db)],
 ) -> User:
     """The signed-in user. Add `Depends(current_user)` to any route that needs one."""
-    if credentials is None:
-        raise _refused()
-    try:
-        claims = jwt.decode(credentials.credentials, _SECRET, algorithms=[_ALGORITHM])
-        key = _KEY_COLUMN.type.python_type(claims["sub"])
-    except (jwt.PyJWTError, KeyError, TypeError, ValueError):
-        raise _refused() from None
+    session_row = current_session(credentials, session)
+    key = _KEY_COLUMN.type.python_type(session_row.user_id)
     user = session.get(User, key)
     if user is None:
         raise _refused()
@@ -132,7 +154,7 @@ def login(body: LoginRequest, session: Annotated[Session, Depends(get_db)]) -> L
     user = find_user(session, body.email.strip())
     if user is None or not verify_password(body.password, user.password_hash or ""):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Wrong email or password.")
-    return LoginResponse(token=issue_token(user))
+    return LoginResponse(token=issue_token(session, user))
 
 
 @router.get("/me")

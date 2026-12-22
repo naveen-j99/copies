@@ -29,3 +29,6 @@ pytest            # on PostgreSQL: see TESTING.md
 ruff check .
 ruff format .
 ```
+
+A signed-in session expires after `SESSION_IDLE_TIMEOUT_MINUTES` minutes of inactivity
+(default 30; see `.env.example`), and ends immediately on `POST /auth/logout`.
