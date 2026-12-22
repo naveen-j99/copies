@@ -55,3 +55,9 @@ class OwnerIdentity(ApiModel):
     id: str
     email: str
     role: str
+
+
+class LogoutResponse(ApiModel):
+    """POST /auth/logout: confirms the current session was revoked (AC-006)."""
+
+    revoked: bool = True

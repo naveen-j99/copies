@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { NavLink, Navigate, Outlet, Route, Routes } from "react-router-dom";
+import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 
 import SignIn from "@/screens/SignIn";
 import Tasks from "@/screens/Tasks";
@@ -13,9 +13,14 @@ type GuardStatus = "checking" | "authed" | "unauthed";
 
 function RequireAuth() {
   const [status, setStatus] = useState<GuardStatus>("checking");
+  const location = useLocation();
 
   useEffect(() => {
     let active = true;
+    // AC-007: a session that has expired from inactivity must be caught the next time
+    // the owner tries to use the app, not only on the very first load. The route is
+    // re-checked against GET /auth/me on every navigation inside the guarded area, so an
+    // idle-expired session is caught the next time the owner tries to use the app.
     api
       .GET("/auth/me")
       .then(({ data, error }) => {
@@ -28,7 +33,7 @@ function RequireAuth() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [location.pathname]);
 
   if (status === "checking") return null;
   if (status === "unauthed") return <Navigate to="/sign-in" replace />;

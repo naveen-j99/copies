@@ -36,10 +36,33 @@ export interface paths {
          * Me
          * @description AC-003: only a valid session resolves an identity; no session or an invalid one
          *     is refused (NFR-003), which is what lets the SPA guard the dashboard route.
+         *     AC-007: an idle session past its lifetime is refused the same way, so the SPA
+         *     prompts the owner to sign in again.
          */
         get: operations["me_auth_me_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logout
+         * @description AC-006: ends the signed-in session so the owner must sign in again. No session
+         *     (or an invalid one) to end gets the same generic error as elsewhere.
+         */
+        post: operations["logout_auth_logout_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -95,6 +118,17 @@ export interface components {
         LoginResponse: {
             /** Token */
             token: string;
+        };
+        /**
+         * LogoutResponse
+         * @description POST /auth/logout: confirms the current session was revoked (AC-006).
+         */
+        LogoutResponse: {
+            /**
+             * Revoked
+             * @default true
+             */
+            revoked: boolean;
         };
         /**
          * OwnerIdentity
@@ -182,6 +216,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerIdentity"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    logout_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogoutResponse"];
                 };
             };
             /** @description Sign in first. */

@@ -38,4 +38,30 @@ describe("App", () => {
     expect(screen.queryByText("File the Q4 VAT return")).toBeNull();
     expect(screen.queryByRole("link", { name: "My tasks" })).toBeNull();
   });
+
+  it("[AC-007] sends the owner back to sign in the next time they use the app after the session has expired", async () => {
+    vi.mocked(api.GET)
+      .mockResolvedValueOnce({ data: { email: "owner@example.com" }, error: undefined } as never)
+      .mockResolvedValueOnce({
+        data: undefined,
+        error: { detail: "Session expired." },
+      } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/tasks"]}>
+        <App />
+      </MemoryRouter>,
+    );
+    // Signed in: the guarded dashboard renders normally the first time it is used.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "My tasks" })).toBeInTheDocument(),
+    );
+
+    // Idle time passes; the next time the owner uses the app (navigating inside the
+    // guarded area), the guard re-checks the session and finds it has expired.
+    await user.click(screen.getByRole("link", { name: "Task detail" }));
+    await waitFor(() => expect(screen.getByText("Sign in to your task list")).toBeInTheDocument());
+    expect(screen.queryByRole("link", { name: "My tasks" })).toBeNull();
+  });
 });

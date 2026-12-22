@@ -6,6 +6,8 @@ import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
 import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
+import { api } from "@/api/client";
+import { clearSessionToken } from "@/lib/api";
 
 const { Button, Input, Label, Checkbox, Badge, Tabs, Stat, Empty } = UI;
 
@@ -142,8 +144,26 @@ export default function Screen() {
   const [confirmId, setConfirmId] = React.useState(null);
   const [toast, setToast] = React.useState(null);
   const [signOutOpen, setSignOutOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
   const [syncedAt, setSyncedAt] = React.useState("09:12");
   const dialogRef = React.useRef(null);
+
+  // AC-006: sign out revokes the session on the server, then clears the token kept on
+  // this device, then sends the owner back to Sign in. The token is cleared and the
+  // owner is sent back even if the server call fails, so a dead session never traps
+  // someone on a shared device.
+  async function handleSignOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await api.POST("/auth/logout");
+    } finally {
+      clearSessionToken();
+      setSigningOut(false);
+      setSignOutOpen(false);
+      navigate("sign-in");
+    }
+  }
 
   React.useEffect(() => {
     if (signOutOpen && dialogRef.current) dialogRef.current.focus();
@@ -950,15 +970,17 @@ export default function Screen() {
                 Stay signed in
               </Button>
               <Button
+                disabled={signingOut}
                 className={"rounded-full " + FOCUS}
                 style={{
                   backgroundColor: brand.primaryColor,
                   color: brand.backgroundColor,
                   outlineColor: brand.accentColor,
+                  opacity: signingOut ? 0.72 : 1,
                 }}
-                onClick={() => navigate("sign-in")}
+                onClick={handleSignOut}
               >
-                Sign out
+                {signingOut ? "Signing out" : "Sign out"}
               </Button>
             </div>
           </div>
