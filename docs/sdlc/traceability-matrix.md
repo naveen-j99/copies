@@ -9,15 +9,15 @@ Built from recorded links, not written by a model: requirement key → plan item
 <!-- sdlc:auto:start matrix -->
 | Requirement | Epic | Title | Plan items | Sprint | Design | Code | Commits | Ticket | Test step | Tests | Result | AC tests | Deployed |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| US-001 | EPIC-001 | Sign in to access private tasks | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-002 | EPIC-001 | Owner credentials stored securely | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-003 | EPIC-001 | Sign out and session expiry | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-004 | EPIC-002 | Create a task | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-005 | EPIC-002 | Edit a task | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-006 | EPIC-002 | Mark a task complete or reopen it | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-007 | EPIC-002 | Delete a task | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-008 | EPIC-003 | View personal task list with due dates | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-009 | EPIC-003 | Highlight due-soon and overdue tasks | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
-| US-010 | EPIC-003 | Use the app in a mobile browser | — | — | — | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
-| US-011 | EPIC-004 | See an in-app reminder when a task is due | — | — | — | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-001 | EPIC-001 | Sign in to access private tasks | US-001 | 1 | GET /auth/me, POST /auth/login, api, db, owner, session, spa | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-002 | EPIC-001 | Owner credentials stored securely | US-002 | 1 | api, db, owner | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-003 | EPIC-001 | Sign out and session expiry | US-003 | 1 | GET /auth/me, POST /auth/logout, api, session, spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-004 | EPIC-002 | Create a task | US-004 | 2 | GET /tasks, POST /tasks, api, db, spa, task | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-005 | EPIC-002 | Edit a task | US-005 | 2 | GET /tasks/{id}, PUT /tasks/{id}, api, db, spa, task | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-006 | EPIC-002 | Mark a task complete or reopen it | US-006 | 2 | PATCH /tasks/{id}/status, api, spa, task | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-007 | EPIC-002 | Delete a task | US-007 | 2 | DELETE /tasks/{id}, api, spa, task | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-008 | EPIC-003 | View personal task list with due dates | US-008 | 3 | GET /tasks, api, spa, task | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-009 | EPIC-003 | Highlight due-soon and overdue tasks | US-009 | 3 | GET /tasks, spa, task | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
+| US-010 | EPIC-003 | Use the app in a mobile browser | US-010 | 4 | spa | — | — | not started | not run | 0 | No tests | 0/2 tested · 0/2 passing | — |
+| US-011 | EPIC-004 | See an in-app reminder when a task is due | US-011, US-011-T1, US-011-T2, US-011-T3, US-011-T4 | 3 | GET /reminders, POST /reminders/{task_id}/dismiss, api, queue, spa, task, worker | — | — | not started | not run | 0 | No tests | 0/3 tested · 0/3 passing | — |
 <!-- sdlc:auto:end matrix -->
