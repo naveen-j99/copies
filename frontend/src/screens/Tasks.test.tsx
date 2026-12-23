@@ -172,6 +172,108 @@ describe("My tasks", () => {
     expect(within(row).getByText("No due date")).toBeInTheDocument();
   });
 
+  it("[AC-019] highlights an open task whose due date is in the past as overdue", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-300",
+          title: "Renew the parking permit",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    await screen.findAllByText("Renew the parking permit");
+    const title = screen.getByRole("button", { name: "Renew the parking permit" });
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getByText("Overdue")).toBeInTheDocument();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+  });
+
+  it("[AC-020] highlights an open task whose due date is within the due-soon window as due soon", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-301",
+          title: "Drop off the dry cleaning",
+          notes: null,
+          dueDate: "2026-12-24",
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    const title = await screen.findByText("Drop off the dry cleaning");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getByText("Due soon")).toBeInTheDocument();
+    expect(within(row).queryByText("Overdue")).toBeNull();
+  });
+
+  it("[AC-021] shows a task with no due date without due-soon or overdue highlighting", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-302",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    const title = await screen.findByText("Replace the smoke alarm battery");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).queryByText("Overdue")).toBeNull();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+  });
+
+  it("[AC-021] shows a task with a due date well in the future without due-soon or overdue highlighting", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-303",
+          title: "Plan next summer's holiday",
+          notes: null,
+          dueDate: "2027-06-01",
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    const title = await screen.findByText("Plan next summer's holiday");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).queryByText("Overdue")).toBeNull();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+  });
+
+  it("[AC-019] does not highlight an overdue task as overdue once it is completed", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-304",
+          title: "Return the library books",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: true,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    const title = await screen.findByText("Return the library books");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).queryByText("Overdue")).toBeNull();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+    expect(within(row).getAllByText("Completed").length).toBeGreaterThan(0);
+  });
+
   it("[AC-008] the list shows nothing is saved yet when there are no tasks", async () => {
     vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
     renderScreen();

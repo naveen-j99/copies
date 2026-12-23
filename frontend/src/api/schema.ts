@@ -79,6 +79,7 @@ export interface paths {
         /**
          * List Tasks
          * @description AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.
+         *     AC-019/AC-020/AC-021: each open task carries its overdue/due-soon status.
          */
         get: operations["list_tasks_tasks_get"];
         put?: never;
@@ -248,6 +249,11 @@ export interface components {
          * TaskRead
          * @description GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
          *     own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).
+         *
+         *     `is_overdue` and `is_due_soon` are set only for GET /tasks, so the dashboard can
+         *     highlight an open task whose due date has passed (AC-019) or falls within the
+         *     due-soon window (AC-020). A task with no due date, or one well in the future, has
+         *     both false (AC-021).
          */
         TaskRead: {
             /** Id */
@@ -260,6 +266,16 @@ export interface components {
             dueDate?: string | null;
             /** Completed */
             completed: boolean;
+            /**
+             * Isoverdue
+             * @default false
+             */
+            isOverdue: boolean;
+            /**
+             * Isduesoon
+             * @default false
+             */
+            isDueSoon: boolean;
         };
         /**
          * TaskStatusUpdate

@@ -117,7 +117,7 @@
           "Tasks"
         ],
         "summary": "List Tasks",
-        "description": "AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.",
+        "description": "AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.\nAC-019/AC-020/AC-021: each open task carries its overdue/due-soon status.",
         "operationId": "list_tasks_tasks_get",
         "responses": {
           "200": {
@@ -599,6 +599,16 @@
           "completed": {
             "type": "boolean",
             "title": "Completed"
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "title": "Isoverdue",
+            "default": false
+          },
+          "isDueSoon": {
+            "type": "boolean",
+            "title": "Isduesoon",
+            "default": false
           }
         },
         "type": "object",
@@ -608,7 +618,7 @@
           "completed"
         ],
         "title": "TaskRead",
-        "description": "GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's\nown tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."
+        "description": "GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's\nown tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).\n\n`is_overdue` and `is_due_soon` are set only for GET /tasks, so the dashboard can\nhighlight an open task whose due date has passed (AC-019) or falls within the\ndue-soon window (AC-020). A task with no due date, or one well in the future, has\nboth false (AC-021)."
       },
       "TaskStatusUpdate": {
         "properties": {

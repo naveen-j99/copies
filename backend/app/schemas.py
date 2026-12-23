@@ -74,13 +74,20 @@ class TaskCreate(ApiModel):
 
 class TaskRead(ApiModel):
     """GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
-    own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."""
+    own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).
+
+    `is_overdue` and `is_due_soon` are set only for GET /tasks, so the dashboard can
+    highlight an open task whose due date has passed (AC-019) or falls within the
+    due-soon window (AC-020). A task with no due date, or one well in the future, has
+    both false (AC-021)."""
 
     id: str
     title: str
     notes: str | None = None
     due_date: str | None = None
     completed: bool
+    is_overdue: bool = False
+    is_due_soon: bool = False
 
 
 class TaskUpdate(ApiModel):

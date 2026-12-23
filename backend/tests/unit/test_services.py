@@ -17,14 +17,18 @@ from sqlalchemy.orm import Session
 from app.auth import USER_ROLE, ensure_user, find_user
 from app.database import Base
 from app.models import Session as SessionRecord
+from app.models import Task
 from app.services import (
+    DEFAULT_DUE_SOON_WINDOW_DAYS,
     DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES,
     create_task,
     delete_task,
+    due_soon_window_days,
     get_task,
     is_session_active,
     list_tasks,
     session_idle_timeout,
+    task_due_status,
     update_task,
     update_task_status,
 )
@@ -112,6 +116,83 @@ def test_configured_services_reports_whether_its_variable_is_set(
 
     monkeypatch.setenv("REDIS_URL", "redis://example:6379/0")
     assert configured_services()["redis-queue"] is True
+
+
+def test_ac020_due_soon_window_days_defaults_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DUE_SOON_WINDOW_DAYS", raising=False)
+    assert due_soon_window_days() == DEFAULT_DUE_SOON_WINDOW_DAYS
+
+
+def test_ac020_due_soon_window_days_reads_the_configured_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "5")
+    assert due_soon_window_days() == 5
+
+
+def test_ac020_due_soon_window_days_falls_back_on_a_bad_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "not-a-number")
+    assert due_soon_window_days() == DEFAULT_DUE_SOON_WINDOW_DAYS
+
+
+def _task(*, due_date: datetime | None, completed: bool = False) -> Task:
+    return Task(
+        id="task-1",
+        user_id="user-1",
+        title="Task",
+        notes=None,
+        due_date=due_date,
+        due_date_has_time=False,
+        completed=completed,
+    )
+
+
+def test_ac019_a_past_due_date_is_overdue_not_due_soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (True, False)
+
+
+def test_ac020_a_due_date_within_the_window_is_due_soon_not_overdue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 24, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (False, True)
+
+
+def test_ac020_a_due_date_at_the_edge_of_the_window_is_due_soon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 25, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (False, True)
+
+
+def test_ac021_no_due_date_is_neither_overdue_nor_due_soon() -> None:
+    row = _task(due_date=None)
+    assert task_due_status(row) == (False, False)
+
+
+def test_ac021_a_due_date_well_in_the_future_is_neither(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2027, 6, 1, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (False, False)
+
+
+def test_ac021_a_completed_task_is_neither_even_when_overdue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC), completed=True)
+    assert task_due_status(row, now=now) == (False, False)
 
 
 @pytest.fixture

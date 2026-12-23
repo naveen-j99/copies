@@ -24,13 +24,14 @@ from app.services import create_task as create_task_record
 from app.services import delete_task as delete_task_record
 from app.services import get_task as get_task_record
 from app.services import list_tasks as list_task_records
+from app.services import task_due_status
 from app.services import update_task as update_task_record
 from app.services import update_task_status as update_task_status_record
 
 router = APIRouter(tags=["Tasks"])
 
 
-def _to_read(row: Task) -> TaskRead:
+def _to_read(row: Task, *, with_due_status: bool = False) -> TaskRead:
     due_date_value = None
     if row.due_date is not None:
         naive_due_date = row.due_date.replace(tzinfo=None)
@@ -39,12 +40,18 @@ def _to_read(row: Task) -> TaskRead:
             if row.due_date_has_time
             else naive_due_date.date().isoformat()
         )
+    is_overdue = False
+    is_due_soon = False
+    if with_due_status:
+        is_overdue, is_due_soon = task_due_status(row)
     return TaskRead(
         id=row.id,
         title=row.title,
         notes=row.notes,
         due_date=due_date_value,
         completed=row.completed,
+        is_overdue=is_overdue,
+        is_due_soon=is_due_soon,
     )
 
 
@@ -57,9 +64,10 @@ def list_tasks(
     user: Annotated[User, Depends(current_user)],
     session: Annotated[Session, Depends(get_db)],
 ) -> list[TaskRead]:
-    """AC-001/AC-003: only the signed-in owner's own tasks, never another owner's."""
+    """AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.
+    AC-019/AC-020/AC-021: each open task carries its overdue/due-soon status."""
     rows = list_task_records(session, user_id=user.id)
-    return [_to_read(row) for row in rows]
+    return [_to_read(row, with_due_status=True) for row in rows]
 
 
 @router.post(

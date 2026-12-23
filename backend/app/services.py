@@ -98,6 +98,40 @@ def parse_due_date(value: str | None) -> datetime | None:
     return datetime(parsed.year, parsed.month, parsed.day, tzinfo=UTC)
 
 
+DEFAULT_DUE_SOON_WINDOW_DAYS = 2
+
+
+def due_soon_window_days() -> int:
+    """How many days ahead (inclusive of today) count as due-soon (AC-020).
+    Configurable so the test environment can tune the window without touching the
+    logic. Falls back to the default when unset or not a valid integer."""
+    value = os.getenv("DUE_SOON_WINDOW_DAYS", str(DEFAULT_DUE_SOON_WINDOW_DAYS))
+    try:
+        return int(value)
+    except ValueError:
+        return DEFAULT_DUE_SOON_WINDOW_DAYS
+
+
+def task_due_status(task: Task, *, now: datetime | None = None) -> tuple[bool, bool]:
+    """Classifies an open task's due date for the dashboard (AC-019, AC-020, AC-021).
+
+    Returns (is_overdue, is_due_soon). A completed task, or one with no due date, is
+    neither. An open task whose due date's calendar day has already passed is overdue.
+    One whose due date falls within the due-soon window (today through
+    `due_soon_window_days()` days ahead, inclusive) is due soon. One further out, or
+    with no due date, is neither."""
+    if task.completed or task.due_date is None:
+        return False, False
+    moment = now or datetime.now(UTC)
+    today = _aware(moment).date()
+    due_day = _aware(task.due_date).date()
+    if due_day < today:
+        return True, False
+    if due_day <= today + timedelta(days=due_soon_window_days()):
+        return False, True
+    return False, False
+
+
 def _due_date_has_time(value: str | None) -> bool:
     """Whether the due date given included a time of day, so it can be read back in
     the same shape it was saved (AC-009/AC-010/AC-011)."""
