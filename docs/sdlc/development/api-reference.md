@@ -10,22 +10,21 @@
 | POST | /auth/logout | logout | `backend/app/routers/auth.py:59` | — |
 | GET | /auth/me | me | `backend/app/auth.py:160` | — |
 | GET | /auth/me | me | `backend/app/routers/auth.py:44` | AC-003: only a valid session resolves an identity; no session or an invalid one |
-| GET | /health | health | `backend/app/main.py:89` | Liveness probe, and the only route here that is not a stub. |
-| GET | /tasks | list_tasks | `backend/app/routers/tasks.py:51` | — |
-| POST | /tasks | create_task | `backend/app/routers/tasks.py:65` | — |
-| DELETE | /tasks/{id} | delete_task | `backend/app/routers/tasks.py:173` | — |
-| GET | /tasks/{id} | get_task | `backend/app/routers/tasks.py:96` | — |
-| PUT | /tasks/{id} | update_task | `backend/app/routers/tasks.py:116` | — |
-| PATCH | /tasks/{id}/status | update_task_status | `backend/app/routers/tasks.py:150` | — |
+| GET | /health | health | `backend/app/main.py:90` | Liveness probe, and the only route here that is not a stub. |
+| GET | /reminders | list_reminders | `backend/app/routers/reminders.py:41` | — |
+| POST | /reminders/{task_id}/dismiss | dismiss_reminder | `backend/app/routers/reminders.py:56` | — |
+| GET | /tasks | list_tasks | `backend/app/routers/tasks.py:58` | — |
+| POST | /tasks | create_task | `backend/app/routers/tasks.py:73` | — |
+| DELETE | /tasks/{id} | delete_task | `backend/app/routers/tasks.py:181` | — |
+| GET | /tasks/{id} | get_task | `backend/app/routers/tasks.py:104` | — |
+| PUT | /tasks/{id} | update_task | `backend/app/routers/tasks.py:124` | — |
+| PATCH | /tasks/{id}/status | update_task_status | `backend/app/routers/tasks.py:158` | — |
 <!-- sdlc:auto:end endpoints -->
 
 <!-- sdlc:auto:start drift -->
-**Designed but missing:**
-
-- GET /reminders
-- POST /reminders/{task_id}/dismiss
+_Code matches the designed API._
 <!-- sdlc:auto:end drift -->
 
 <!-- sdlc:auto:start source -->
-Generated from commit `1693ad3`
+Generated from commit `f2a2e2a`
 <!-- sdlc:auto:end source -->
