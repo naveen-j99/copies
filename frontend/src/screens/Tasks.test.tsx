@@ -89,6 +89,50 @@ describe("My tasks", () => {
     expect(api.POST).not.toHaveBeenCalled();
   });
 
+  it("[AC-017] lists each of the owner's tasks with its title and due date", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-100",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: "2026-12-23",
+          completed: false,
+        },
+        {
+          id: "t-101",
+          title: "Book Gran's birthday dinner",
+          notes: null,
+          dueDate: "2026-12-25",
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+
+    const first = await screen.findByText("Send Q4 VAT return");
+    const firstRow = first.closest("li") as HTMLElement;
+    expect(within(firstRow).getByText("Due tomorrow")).toBeInTheDocument();
+
+    const second = screen.getByText("Book Gran's birthday dinner");
+    const secondRow = second.closest("li") as HTMLElement;
+    expect(within(secondRow).getByText("Due in 3 days")).toBeInTheDocument();
+  });
+
+  it("[AC-018] invites the owner to create their first task when they have none", async () => {
+    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
+    renderScreen();
+
+    expect(await screen.findByText("Your list is clear")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Nothing is saved yet. Add a task with a title, notes and a due date, and it shows up here with its own due-date marker.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add your first task" })).toBeInTheDocument();
+  });
+
   it("[AC-008] shows a newly created task as not completed with the details entered", async () => {
     vi.mocked(api.GET).mockResolvedValue({
       data: [
