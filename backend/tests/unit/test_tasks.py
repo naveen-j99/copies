@@ -106,6 +106,21 @@ def test_ac010_parse_due_date_rejects_a_malformed_value() -> None:
         parse_due_date("not-a-date")
 
 
+def test_ac017_lists_tasks_with_and_without_a_due_date(db_session: Session, owner_id: str) -> None:
+    create_task(db_session, user_id=owner_id, title="Pay rent", notes=None, due_date="2026-12-25")
+    create_task(db_session, user_id=owner_id, title="Buy groceries", notes=None, due_date=None)
+    rows = list_tasks(db_session, user_id=owner_id)
+    by_title = {row.title: row for row in rows}
+    assert by_title["Pay rent"].due_date is not None
+    assert by_title["Pay rent"].due_date.date().isoformat() == "2026-12-25"
+    assert by_title["Buy groceries"].due_date is None
+    assert all(row.completed is False for row in rows)
+
+
+def test_ac018_empty_list_for_an_owner_with_no_tasks(db_session: Session, owner_id: str) -> None:
+    assert list_tasks(db_session, user_id=owner_id) == []
+
+
 def test_tasks_are_scoped_to_their_owner(db_session: Session, owner_id: str) -> None:
     other_email = f"owner-{uuid4().hex[:12]}@example.com"
     pw = secrets.token_urlsafe(16)

@@ -74,13 +74,20 @@ class TaskCreate(ApiModel):
 
 class TaskRead(ApiModel):
     """GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
-    own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."""
+    own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).
+
+    `is_overdue` and `is_due_soon` are set only for GET /tasks, so the dashboard can
+    highlight an open task whose due date has passed (AC-019) or falls within the
+    due-soon window (AC-020). A task with no due date, or one well in the future, has
+    both false (AC-021)."""
 
     id: str
     title: str
     notes: str | None = None
     due_date: str | None = None
     completed: bool
+    is_overdue: bool = False
+    is_due_soon: bool = False
 
 
 class TaskUpdate(ApiModel):
@@ -102,3 +109,20 @@ class TaskDeleteResponse(ApiModel):
     """DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015)."""
 
     deleted: bool = True
+
+
+class ReminderRead(ApiModel):
+    """GET /reminders: one of the signed-in owner's open, non-dismissed tasks whose due
+    date has arrived or passed (AC-024). A task that is completed, dismissed, or whose
+    due date is in the future never appears here (AC-025, AC-026)."""
+
+    task_id: str
+    title: str
+    due_date: str
+
+
+class ReminderDismissResponse(ApiModel):
+    """POST /reminders/{task_id}/dismiss: confirms the task's in-app reminder was
+    dismissed, without completing the task (AC-025)."""
+
+    dismissed: bool = True

@@ -117,7 +117,7 @@
           "Tasks"
         ],
         "summary": "List Tasks",
-        "description": "AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.",
+        "description": "AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.\nAC-019/AC-020/AC-021: each open task carries its overdue/due-soon status.",
         "operationId": "list_tasks_tasks_get",
         "responses": {
           "200": {
@@ -411,6 +411,94 @@
         }
       }
     },
+    "/reminders": {
+      "get": {
+        "tags": [
+          "Reminders"
+        ],
+        "summary": "List Reminders",
+        "description": "AC-024: open, non-dismissed tasks whose due date has arrived or passed.\nAC-026: an empty list when none are due.",
+        "operationId": "list_reminders_reminders_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReminderRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Reminders Reminders Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/reminders/{task_id}/dismiss": {
+      "post": {
+        "tags": [
+          "Reminders"
+        ],
+        "summary": "Dismiss Reminder",
+        "description": "AC-025: dismisses the task's in-app reminder without completing the task.",
+        "operationId": "dismiss_reminder_reminders__task_id__dismiss_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Task Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReminderDismissResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "Task not found."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -516,6 +604,42 @@
         "title": "OwnerIdentity",
         "description": "GET /auth/me: the signed-in owner, for the SPA to guard the dashboard route."
       },
+      "ReminderDismissResponse": {
+        "properties": {
+          "dismissed": {
+            "type": "boolean",
+            "title": "Dismissed",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "ReminderDismissResponse",
+        "description": "POST /reminders/{task_id}/dismiss: confirms the task's in-app reminder was\ndismissed, without completing the task (AC-025)."
+      },
+      "ReminderRead": {
+        "properties": {
+          "taskId": {
+            "type": "string",
+            "title": "Taskid"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "dueDate": {
+            "type": "string",
+            "title": "Duedate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "taskId",
+          "title",
+          "dueDate"
+        ],
+        "title": "ReminderRead",
+        "description": "GET /reminders: one of the signed-in owner's open, non-dismissed tasks whose due\ndate has arrived or passed (AC-024). A task that is completed, dismissed, or whose\ndue date is in the future never appears here (AC-025, AC-026)."
+      },
       "TaskCreate": {
         "properties": {
           "title": {
@@ -599,6 +723,16 @@
           "completed": {
             "type": "boolean",
             "title": "Completed"
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "title": "Isoverdue",
+            "default": false
+          },
+          "isDueSoon": {
+            "type": "boolean",
+            "title": "Isduesoon",
+            "default": false
           }
         },
         "type": "object",
@@ -608,7 +742,7 @@
           "completed"
         ],
         "title": "TaskRead",
-        "description": "GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's\nown tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."
+        "description": "GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's\nown tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).\n\n`is_overdue` and `is_due_soon` are set only for GET /tasks, so the dashboard can\nhighlight an open task whose due date has passed (AC-019) or falls within the\ndue-soon window (AC-020). A task with no due date, or one well in the future, has\nboth false (AC-021)."
       },
       "TaskStatusUpdate": {
         "properties": {

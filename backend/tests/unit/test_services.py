@@ -17,14 +17,21 @@ from sqlalchemy.orm import Session
 from app.auth import USER_ROLE, ensure_user, find_user
 from app.database import Base
 from app.models import Session as SessionRecord
+from app.models import Task
 from app.services import (
+    DEFAULT_DUE_SOON_WINDOW_DAYS,
     DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES,
     create_task,
     delete_task,
+    dismiss_reminder,
+    due_soon_window_days,
     get_task,
+    is_reminder_due,
     is_session_active,
+    list_reminders,
     list_tasks,
     session_idle_timeout,
+    task_due_status,
     update_task,
     update_task_status,
 )
@@ -112,6 +119,83 @@ def test_configured_services_reports_whether_its_variable_is_set(
 
     monkeypatch.setenv("REDIS_URL", "redis://example:6379/0")
     assert configured_services()["redis-queue"] is True
+
+
+def test_ac020_due_soon_window_days_defaults_when_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DUE_SOON_WINDOW_DAYS", raising=False)
+    assert due_soon_window_days() == DEFAULT_DUE_SOON_WINDOW_DAYS
+
+
+def test_ac020_due_soon_window_days_reads_the_configured_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "5")
+    assert due_soon_window_days() == 5
+
+
+def test_ac020_due_soon_window_days_falls_back_on_a_bad_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "not-a-number")
+    assert due_soon_window_days() == DEFAULT_DUE_SOON_WINDOW_DAYS
+
+
+def _task(*, due_date: datetime | None, completed: bool = False) -> Task:
+    return Task(
+        id="task-1",
+        user_id="user-1",
+        title="Task",
+        notes=None,
+        due_date=due_date,
+        due_date_has_time=False,
+        completed=completed,
+    )
+
+
+def test_ac019_a_past_due_date_is_overdue_not_due_soon(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (True, False)
+
+
+def test_ac020_a_due_date_within_the_window_is_due_soon_not_overdue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 24, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (False, True)
+
+
+def test_ac020_a_due_date_at_the_edge_of_the_window_is_due_soon(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 25, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (False, True)
+
+
+def test_ac021_no_due_date_is_neither_overdue_nor_due_soon() -> None:
+    row = _task(due_date=None)
+    assert task_due_status(row) == (False, False)
+
+
+def test_ac021_a_due_date_well_in_the_future_is_neither(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2027, 6, 1, tzinfo=UTC))
+    assert task_due_status(row, now=now) == (False, False)
+
+
+def test_ac021_a_completed_task_is_neither_even_when_overdue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("DUE_SOON_WINDOW_DAYS", "2")
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC), completed=True)
+    assert task_due_status(row, now=now) == (False, False)
 
 
 @pytest.fixture
@@ -313,3 +397,100 @@ def test_ac016_a_task_untouched_by_delete_keeps_its_data(
     assert fetched.title == "Buy groceries"
     assert fetched.notes == "Weekly shop"
     assert fetched.completed is False
+
+
+def test_ac024_a_past_due_date_is_a_due_reminder() -> None:
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC))
+    assert is_reminder_due(row, now=now) is True
+
+
+def test_ac024_a_due_date_today_is_a_due_reminder() -> None:
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 23, tzinfo=UTC))
+    assert is_reminder_due(row, now=now) is True
+
+
+def test_ac026_a_future_due_date_is_not_a_due_reminder() -> None:
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 24, tzinfo=UTC))
+    assert is_reminder_due(row, now=now) is False
+
+
+def test_ac026_no_due_date_is_not_a_due_reminder() -> None:
+    row = _task(due_date=None)
+    assert is_reminder_due(row) is False
+
+
+def test_ac025_a_completed_task_is_not_a_due_reminder(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC), completed=True)
+    assert is_reminder_due(row, now=now) is False
+
+
+def test_ac025_a_dismissed_task_is_not_a_due_reminder() -> None:
+    now = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+    row = _task(due_date=datetime(2026, 12, 20, tzinfo=UTC))
+    row.reminder_dismissed_at = datetime(2026, 12, 22, tzinfo=UTC)
+    assert is_reminder_due(row, now=now) is False
+
+
+def test_ac024_list_reminders_includes_an_overdue_open_task(
+    db_session: Session, owner_id: str
+) -> None:
+    row = create_task(
+        db_session,
+        user_id=owner_id,
+        title="Pay electricity bill",
+        notes=None,
+        due_date="2020-01-01",
+    )
+    reminders = list_reminders(db_session, user_id=owner_id)
+    assert [reminder.id for reminder in reminders] == [row.id]
+
+
+def test_ac026_list_reminders_is_empty_without_a_due_task(
+    db_session: Session, owner_id: str
+) -> None:
+    create_task(
+        db_session, user_id=owner_id, title="Plan birthday party", notes=None, due_date="2099-01-01"
+    )
+    create_task(db_session, user_id=owner_id, title="Water plants", notes=None, due_date=None)
+    assert list_reminders(db_session, user_id=owner_id) == []
+
+
+def test_ac025_dismissing_a_reminder_stops_it_appearing(db_session: Session, owner_id: str) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Call plumber", notes=None, due_date="2020-01-01"
+    )
+    dismissed = dismiss_reminder(db_session, user_id=owner_id, task_id=row.id)
+    assert dismissed is not None
+    assert dismissed.reminder_dismissed_at is not None
+    assert list_reminders(db_session, user_id=owner_id) == []
+
+
+def test_ac025_completing_a_task_stops_its_reminder_appearing(
+    db_session: Session, owner_id: str
+) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Submit tax form", notes=None, due_date="2020-01-01"
+    )
+    update_task_status(db_session, user_id=owner_id, task_id=row.id, completed=True)
+    assert list_reminders(db_session, user_id=owner_id) == []
+
+
+def test_ac025_dismissing_an_unknown_task_is_none(db_session: Session, owner_id: str) -> None:
+    assert dismiss_reminder(db_session, user_id=owner_id, task_id=str(uuid4())) is None
+
+
+def test_ac025_dismissing_another_owners_task_is_none(db_session: Session, owner_id: str) -> None:
+    other_email = f"owner-{uuid4().hex[:12]}@example.com"
+    pw = secrets.token_urlsafe(16)
+    ensure_user(db_session, email=other_email, password=pw, role=USER_ROLE)
+    other = find_user(db_session, other_email)
+    assert other is not None
+    row = create_task(
+        db_session, user_id=other.id, title="Theirs", notes=None, due_date="2020-01-01"
+    )
+    assert dismiss_reminder(db_session, user_id=owner_id, task_id=row.id) is None
+    assert list_reminders(db_session, user_id=other.id) == [row]

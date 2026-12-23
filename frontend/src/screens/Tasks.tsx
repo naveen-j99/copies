@@ -67,8 +67,8 @@ function dueLabel(t) {
   });
 }
 
-// GET /tasks returns dueDate (camelCase, per TaskRead) and no reminder bookkeeping:
-// the reminder dismissal below is a local, in-browser affordance only.
+// GET /tasks returns dueDate (camelCase, per TaskRead). The reminder state itself is
+// fetched separately from GET /reminders (AC-024/AC-025/AC-026).
 function fromApi(row) {
   return {
     id: row.id,
@@ -76,13 +76,13 @@ function fromApi(row) {
     notes: row.notes || "",
     due_date: row.dueDate ?? null,
     completed: row.completed,
-    reminder_dismissed_at: null,
   };
 }
 
 export default function Screen() {
   const navigate = useNavigate();
   const [tasks, setTasks] = React.useState([]);
+  const [reminders, setReminders] = React.useState([]);
   const [status, setStatus] = React.useState("all");
   const [rung, setRung] = React.useState("any");
   const [query, setQuery] = React.useState("");
@@ -113,9 +113,30 @@ export default function Screen() {
       .catch(() => setView("error"));
   }, []);
 
+  // AC-024/AC-026: the reminder banner is driven by GET /reminders, which only ever
+  // returns an owner's open, non-dismissed tasks whose due date has arrived or passed;
+  // an empty response means no reminder is shown at all.
+  const loadReminders = React.useCallback(() => {
+    api
+      .GET("/reminders")
+      .then(({ data, error }) => {
+        if (error || !data) return;
+        setReminders(
+          data.map((r) => ({
+            id: r.taskId,
+            title: r.title,
+            due_date: r.dueDate,
+            completed: false,
+          })),
+        );
+      })
+      .catch(() => {});
+  }, []);
+
   React.useEffect(() => {
     load();
-  }, [load]);
+    loadReminders();
+  }, [load, loadReminders]);
 
   // AC-006: sign out revokes the session on the server, then clears the token kept on
   // this device, then sends the owner back to Sign in. The token is cleared and the
@@ -139,9 +160,6 @@ export default function Screen() {
   }, [signOutOpen]);
 
   const open = tasks.filter((t) => !t.completed);
-  const reminders = open.filter(
-    (t) => t.due_date && dayDiff(t.due_date) <= 0 && !t.reminder_dismissed_at,
-  );
   const counts = {
     all: tasks.length,
     open: open.length,
@@ -180,6 +198,10 @@ export default function Screen() {
           setToast("Could not save that change. Try again.");
           return;
         }
+        // AC-025: marking the task complete stops its in-app reminder from appearing.
+        if (nextCompleted) {
+          setReminders((prev) => prev.filter((r) => r.id !== t.id));
+        }
         setToast(
           nextCompleted ? "Marked “" + t.title + "” complete." : "Reopened “" + t.title + "”.",
         );
@@ -189,11 +211,20 @@ export default function Screen() {
         setToast("Could not save that change. Try again.");
       });
   }
+  // AC-025: dismissing a reminder calls POST /reminders/{task_id}/dismiss; once it
+  // succeeds the reminder no longer appears, without touching the task itself.
   function dismissReminder(t) {
-    setTasks((prev) =>
-      prev.map((x) => (x.id === t.id ? { ...x, reminder_dismissed_at: "2026-12-22" } : x)),
-    );
-    setToast("Reminder dismissed. The task stays open in your list.");
+    api
+      .POST("/reminders/{task_id}/dismiss", { params: { path: { task_id: t.id } } })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setToast("Could not dismiss this reminder. Try again.");
+          return;
+        }
+        setReminders((prev) => prev.filter((r) => r.id !== t.id));
+        setToast("Reminder dismissed. The task stays open in your list.");
+      })
+      .catch(() => setToast("Could not dismiss this reminder. Try again."));
   }
   // AC-015: confirming the delete calls DELETE /tasks/{id}; once it succeeds the task
   // is removed from the list and no longer appears. AC-016: cancelling (handled by the
@@ -475,6 +506,7 @@ export default function Screen() {
                       onClick={() => {
                         setSyncedAt("09:41");
                         load();
+                        loadReminders();
                         setToast("List refreshed.");
                       }}
                     >

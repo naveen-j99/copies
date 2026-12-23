@@ -26,6 +26,18 @@ function renderScreen() {
   );
 }
 
+// GET /tasks and GET /reminders are two different calls through the same mocked
+// `api.GET`: this keeps each test's fixture for one endpoint from leaking into the
+// other, the way the real client would never mix them up.
+function mockApiGet({ tasks = [], reminders = [] } = {}) {
+  vi.mocked(api.GET).mockImplementation(((path: string) => {
+    if (path === "/reminders") {
+      return Promise.resolve({ data: reminders, error: undefined });
+    }
+    return Promise.resolve({ data: tasks, error: undefined });
+  }) as never);
+}
+
 describe("My tasks", () => {
   beforeEach(() => {
     window.localStorage.clear();
@@ -33,7 +45,7 @@ describe("My tasks", () => {
     vi.mocked(api.GET).mockReset();
     vi.mocked(api.PATCH).mockReset();
     vi.mocked(api.DELETE).mockReset();
-    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
+    mockApiGet();
   });
 
   it("[AC-006] offers a sign-out control that opens a confirmation before anything happens", async () => {
@@ -89,9 +101,52 @@ describe("My tasks", () => {
     expect(api.POST).not.toHaveBeenCalled();
   });
 
+  it("[AC-017] lists each of the owner's tasks with its title and due date", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-100",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: "2026-12-23",
+          completed: false,
+        },
+        {
+          id: "t-101",
+          title: "Book Gran's birthday dinner",
+          notes: null,
+          dueDate: "2026-12-25",
+          completed: false,
+        },
+      ],
+    });
+    renderScreen();
+
+    const first = await screen.findByText("Send Q4 VAT return");
+    const firstRow = first.closest("li") as HTMLElement;
+    expect(within(firstRow).getByText("Due tomorrow")).toBeInTheDocument();
+
+    const second = screen.getByText("Book Gran's birthday dinner");
+    const secondRow = second.closest("li") as HTMLElement;
+    expect(within(secondRow).getByText("Due in 3 days")).toBeInTheDocument();
+  });
+
+  it("[AC-018] invites the owner to create their first task when they have none", async () => {
+    mockApiGet();
+    renderScreen();
+
+    expect(await screen.findByText("Your list is clear")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Nothing is saved yet. Add a task with a title, notes and a due date, and it shows up here with its own due-date marker.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add your first task" })).toBeInTheDocument();
+  });
+
   it("[AC-008] shows a newly created task as not completed with the details entered", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-200",
           title: "Send Q4 VAT return",
@@ -100,8 +155,7 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     renderScreen();
     expect(await screen.findByText("Send Q4 VAT return")).toBeInTheDocument();
     expect(screen.getByText("Chase Mirela for the invoice")).toBeInTheDocument();
@@ -110,8 +164,8 @@ describe("My tasks", () => {
   });
 
   it("[AC-010] shows a task saved without a due date as having no due date", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-201",
           title: "Replace the smoke alarm battery",
@@ -120,23 +174,119 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     renderScreen();
     const title = await screen.findByText("Replace the smoke alarm battery");
     const row = title.closest("li") as HTMLElement;
     expect(within(row).getByText("No due date")).toBeInTheDocument();
   });
 
+  it("[AC-019] highlights an open task whose due date is in the past as overdue", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-300",
+          title: "Renew the parking permit",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+    });
+    renderScreen();
+    await screen.findAllByText("Renew the parking permit");
+    const title = screen.getByRole("button", { name: "Renew the parking permit" });
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getByText("Overdue")).toBeInTheDocument();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+  });
+
+  it("[AC-020] highlights an open task whose due date is within the due-soon window as due soon", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-301",
+          title: "Drop off the dry cleaning",
+          notes: null,
+          dueDate: "2026-12-24",
+          completed: false,
+        },
+      ],
+    });
+    renderScreen();
+    const title = await screen.findByText("Drop off the dry cleaning");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getByText("Due soon")).toBeInTheDocument();
+    expect(within(row).queryByText("Overdue")).toBeNull();
+  });
+
+  it("[AC-021] shows a task with no due date without due-soon or overdue highlighting", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-302",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+    });
+    renderScreen();
+    const title = await screen.findByText("Replace the smoke alarm battery");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).queryByText("Overdue")).toBeNull();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+  });
+
+  it("[AC-021] shows a task with a due date well in the future without due-soon or overdue highlighting", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-303",
+          title: "Plan next summer's holiday",
+          notes: null,
+          dueDate: "2027-06-01",
+          completed: false,
+        },
+      ],
+    });
+    renderScreen();
+    const title = await screen.findByText("Plan next summer's holiday");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).queryByText("Overdue")).toBeNull();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+  });
+
+  it("[AC-019] does not highlight an overdue task as overdue once it is completed", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-304",
+          title: "Return the library books",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: true,
+        },
+      ],
+    });
+    renderScreen();
+    const title = await screen.findByText("Return the library books");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).queryByText("Overdue")).toBeNull();
+    expect(within(row).queryByText("Due soon")).toBeNull();
+    expect(within(row).getAllByText("Completed").length).toBeGreaterThan(0);
+  });
+
   it("[AC-008] the list shows nothing is saved yet when there are no tasks", async () => {
-    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
+    mockApiGet();
     renderScreen();
     expect(await screen.findByText("Your list is clear")).toBeInTheDocument();
   });
 
   it("[AC-013] marking a task complete shows it as completed and visually distinguished from open tasks", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-300",
           title: "Send Q4 VAT return",
@@ -145,8 +295,7 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     vi.mocked(api.PATCH).mockResolvedValue({
       data: {
         id: "t-300",
@@ -179,8 +328,8 @@ describe("My tasks", () => {
   });
 
   it("[AC-014] reopening a completed task returns it to the not-completed state", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-301",
           title: "Replace the smoke alarm battery",
@@ -189,8 +338,7 @@ describe("My tasks", () => {
           completed: true,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     vi.mocked(api.PATCH).mockResolvedValue({
       data: {
         id: "t-301",
@@ -223,8 +371,8 @@ describe("My tasks", () => {
   });
 
   it("[AC-013] keeps the task open and shows a message when marking it complete fails", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-302",
           title: "Send Q4 VAT return",
@@ -233,8 +381,7 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     vi.mocked(api.PATCH).mockResolvedValue({
       data: undefined,
       error: { detail: "Could not reach the server." },
@@ -254,8 +401,8 @@ describe("My tasks", () => {
   });
 
   it("[AC-015] deleting a task and confirming removes it and it no longer appears in the list", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-400",
           title: "Send Q4 VAT return",
@@ -264,8 +411,7 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     vi.mocked(api.DELETE).mockResolvedValue({ data: { deleted: true }, error: undefined } as never);
     const { default: userEvent } = await import("@testing-library/user-event");
     const user = userEvent.setup();
@@ -288,8 +434,8 @@ describe("My tasks", () => {
   });
 
   it("[AC-016] cancelling the delete confirmation leaves the task unchanged in the list", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-401",
           title: "Replace the smoke alarm battery",
@@ -298,8 +444,7 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     const { default: userEvent } = await import("@testing-library/user-event");
     const user = userEvent.setup();
     renderScreen();
@@ -321,8 +466,8 @@ describe("My tasks", () => {
   });
 
   it("[AC-015] shows a message and keeps the task when the delete call fails", async () => {
-    vi.mocked(api.GET).mockResolvedValue({
-      data: [
+    mockApiGet({
+      tasks: [
         {
           id: "t-402",
           title: "Send Q4 VAT return",
@@ -331,8 +476,7 @@ describe("My tasks", () => {
           completed: false,
         },
       ],
-      error: undefined,
-    } as never);
+    });
     vi.mocked(api.DELETE).mockResolvedValue({
       data: undefined,
       error: { detail: "Could not reach the server." },
@@ -348,5 +492,156 @@ describe("My tasks", () => {
     await waitFor(() => expect(api.DELETE).toHaveBeenCalled());
     expect(await screen.findByText("Could not delete this task. Try again.")).toBeInTheDocument();
     expect(screen.getByText("Send Q4 VAT return")).toBeInTheDocument();
+  });
+
+  it("[AC-024] shows an in-app reminder for an open task whose due date has arrived or passed", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-500",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+      reminders: [{ taskId: "t-500", title: "Send Q4 VAT return", dueDate: "2026-12-20" }],
+    });
+    renderScreen();
+
+    expect(await screen.findByText("1 task is due now")).toBeInTheDocument();
+    const banner = screen.getByRole("region", { name: "1 task is due now" });
+    expect(within(banner).getByText("Send Q4 VAT return")).toBeInTheDocument();
+  });
+
+  it("[AC-026] shows no due reminder when the owner has no tasks that are due", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-501",
+          title: "Book Gran's birthday dinner",
+          notes: null,
+          dueDate: "2026-12-25",
+          completed: false,
+        },
+      ],
+      reminders: [],
+    });
+    renderScreen();
+
+    await screen.findByText("Book Gran's birthday dinner");
+    expect(screen.queryByText("1 task is due now")).not.toBeInTheDocument();
+    expect(
+      screen.getByText("No task is due right now. The next one lands on 23 December."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-025] marking the reminded task complete removes its in-app reminder", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-502",
+          title: "Renew the parking permit",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+      reminders: [{ taskId: "t-502", title: "Renew the parking permit", dueDate: "2026-12-20" }],
+    });
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: "t-502",
+        title: "Renew the parking permit",
+        notes: null,
+        dueDate: "2026-12-20",
+        completed: true,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("1 task is due now");
+    const banner = screen.getByRole("region", { name: "1 task is due now" });
+    await user.click(within(banner).getByRole("button", { name: "Mark complete" }));
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: "t-502" } },
+        body: { completed: true },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("1 task is due now")).not.toBeInTheDocument());
+    expect(
+      screen.getByText("No task is due right now. The next one lands on 23 December."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-025] dismissing the reminder removes it without completing the task", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-503",
+          title: "Renew the parking permit",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+      reminders: [{ taskId: "t-503", title: "Renew the parking permit", dueDate: "2026-12-20" }],
+    });
+    vi.mocked(api.POST).mockResolvedValue({ data: { dismissed: true }, error: undefined } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("1 task is due now");
+    const banner = screen.getByRole("region", { name: "1 task is due now" });
+    await user.click(within(banner).getByRole("button", { name: "Dismiss" }));
+
+    await waitFor(() =>
+      expect(api.POST).toHaveBeenCalledWith("/reminders/{task_id}/dismiss", {
+        params: { path: { task_id: "t-503" } },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("1 task is due now")).not.toBeInTheDocument());
+    expect(screen.getByText("Renew the parking permit")).toBeInTheDocument();
+    expect(
+      screen.getByText("Reminder dismissed. The task stays open in your list."),
+    ).toBeInTheDocument();
+  });
+
+  it("[AC-025] shows an error and keeps the reminder when dismissing it fails", async () => {
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-504",
+          title: "Renew the parking permit",
+          notes: null,
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+      reminders: [{ taskId: "t-504", title: "Renew the parking permit", dueDate: "2026-12-20" }],
+    });
+    vi.mocked(api.POST).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Could not reach the server." },
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("1 task is due now");
+    const banner = screen.getByRole("region", { name: "1 task is due now" });
+    await user.click(within(banner).getByRole("button", { name: "Dismiss" }));
+
+    await waitFor(() => expect(api.POST).toHaveBeenCalled());
+    expect(
+      await screen.findByText("Could not dismiss this reminder. Try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 task is due now")).toBeInTheDocument();
   });
 });
