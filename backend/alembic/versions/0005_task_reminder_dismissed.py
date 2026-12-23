@@ -18,12 +18,23 @@ branch_labels: str | None = None
 depends_on: str | None = None
 
 
+def _has_column(table_name: str, column_name: str) -> bool:
+    """True when the column is already there. The migration may run against a database
+    that already has it (e.g. a test database kept between runs), and adding a column
+    that already exists must not fail the whole upgrade."""
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    return any(col["name"] == column_name for col in inspector.get_columns(table_name))
+
+
 def upgrade() -> None:
-    op.add_column(
-        "tasks",
-        sa.Column("reminder_dismissed_at", sa.DateTime(timezone=True), nullable=True),
-    )
+    if not _has_column("tasks", "reminder_dismissed_at"):
+        op.add_column(
+            "tasks",
+            sa.Column("reminder_dismissed_at", sa.DateTime(timezone=True), nullable=True),
+        )
 
 
 def downgrade() -> None:
-    op.drop_column("tasks", "reminder_dismissed_at")
+    if _has_column("tasks", "reminder_dismissed_at"):
+        op.drop_column("tasks", "reminder_dismissed_at")
