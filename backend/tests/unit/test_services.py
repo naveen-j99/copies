@@ -20,8 +20,10 @@ from app.models import Session as SessionRecord
 from app.services import (
     DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES,
     create_task,
+    delete_task,
     get_task,
     is_session_active,
+    list_tasks,
     session_idle_timeout,
     update_task,
     update_task_status,
@@ -263,3 +265,51 @@ def test_ac014_reopening_an_unknown_task_is_none(db_session: Session, owner_id: 
         update_task_status(db_session, user_id=owner_id, task_id=str(uuid4()), completed=False)
         is None
     )
+
+
+def test_ac015_deletes_a_task_so_it_can_no_longer_be_fetched(
+    db_session: Session, owner_id: str
+) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Buy groceries", notes=None, due_date=None
+    )
+    assert delete_task(db_session, user_id=owner_id, task_id=row.id) is True
+    assert get_task(db_session, user_id=owner_id, task_id=row.id) is None
+
+
+def test_ac015_deleting_removes_it_from_the_owners_list(db_session: Session, owner_id: str) -> None:
+    row = create_task(db_session, user_id=owner_id, title="Pay rent", notes=None, due_date=None)
+    delete_task(db_session, user_id=owner_id, task_id=row.id)
+    assert list_tasks(db_session, user_id=owner_id) == []
+
+
+def test_ac015_deleting_an_unknown_task_is_false(db_session: Session, owner_id: str) -> None:
+    assert delete_task(db_session, user_id=owner_id, task_id=str(uuid4())) is False
+
+
+def test_ac015_deleting_another_owners_task_is_false(db_session: Session, owner_id: str) -> None:
+    other_email = f"owner-{uuid4().hex[:12]}@example.com"
+    pw = secrets.token_urlsafe(16)
+    ensure_user(db_session, email=other_email, password=pw, role=USER_ROLE)
+    other = find_user(db_session, other_email)
+    assert other is not None
+    row = create_task(db_session, user_id=other.id, title="Theirs", notes=None, due_date=None)
+    assert delete_task(db_session, user_id=owner_id, task_id=row.id) is False
+    assert get_task(db_session, user_id=other.id, task_id=row.id) is not None
+
+
+def test_ac016_a_task_untouched_by_delete_keeps_its_data(
+    db_session: Session, owner_id: str
+) -> None:
+    row = create_task(
+        db_session,
+        user_id=owner_id,
+        title="Buy groceries",
+        notes="Weekly shop",
+        due_date="2026-12-24",
+    )
+    fetched = get_task(db_session, user_id=owner_id, task_id=row.id)
+    assert fetched is not None
+    assert fetched.title == "Buy groceries"
+    assert fetched.notes == "Weekly shop"
+    assert fetched.completed is False

@@ -114,7 +114,13 @@ export interface paths {
          */
         put: operations["update_task_tasks__id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete Task
+         * @description AC-015: deletes a task owned by the signed-in owner, after client-side
+         *     confirmation. AC-016: a cancelled confirmation never calls this route, so the task
+         *     is left unchanged.
+         */
+        delete: operations["delete_task_tasks__id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -226,6 +232,17 @@ export interface components {
             notes?: string | null;
             /** Duedate */
             dueDate?: string | null;
+        };
+        /**
+         * TaskDeleteResponse
+         * @description DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015).
+         */
+        TaskDeleteResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
         };
         /**
          * TaskRead
@@ -531,6 +548,51 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    delete_task_tasks__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDeleteResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

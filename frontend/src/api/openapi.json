@@ -293,6 +293,58 @@
             "description": "A title is required."
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Delete Task",
+        "description": "AC-015: deletes a task owned by the signed-in owner, after client-side\nconfirmation. AC-016: a cancelled confirmation never calls this route, so the task\nis left unchanged.",
+        "operationId": "delete_task_tasks__id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDeleteResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "Task not found."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/tasks/{id}/status": {
@@ -499,6 +551,18 @@
         ],
         "title": "TaskCreate",
         "description": "POST /tasks: a new task. Title is required (AC-009); notes and due date are\noptional (AC-010)."
+      },
+      "TaskDeleteResponse": {
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "title": "Deleted",
+            "default": true
+          }
+        },
+        "type": "object",
+        "title": "TaskDeleteResponse",
+        "description": "DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015)."
       },
       "TaskRead": {
         "properties": {

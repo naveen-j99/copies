@@ -11,6 +11,7 @@ vi.mock("@/api/client", () => ({
     GET: vi.fn(),
     POST: vi.fn(),
     PATCH: vi.fn(),
+    DELETE: vi.fn(),
   },
 }));
 
@@ -31,6 +32,7 @@ describe("My tasks", () => {
     vi.mocked(api.POST).mockReset();
     vi.mocked(api.GET).mockReset();
     vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
     vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
   });
 
@@ -249,5 +251,102 @@ describe("My tasks", () => {
     await waitFor(() => expect(api.PATCH).toHaveBeenCalled());
     await waitFor(() => expect(checkbox.checked).toBe(false));
     expect(await screen.findByText("Could not save that change. Try again.")).toBeInTheDocument();
+  });
+
+  it("[AC-015] deleting a task and confirming removes it and it no longer appears in the list", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-400",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValue({ data: { deleted: true }, error: undefined } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("Send Q4 VAT return");
+    await user.click(screen.getByRole("button", { name: "Delete Send Q4 VAT return" }));
+    expect(
+      screen.getByText("Delete “Send Q4 VAT return”? It will not be recoverable."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete task" }));
+
+    await waitFor(() =>
+      expect(api.DELETE).toHaveBeenCalledWith("/tasks/{id}", {
+        params: { path: { id: "t-400" } },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("Send Q4 VAT return")).not.toBeInTheDocument());
+    expect(await screen.findByText("Deleted “Send Q4 VAT return”.")).toBeInTheDocument();
+  });
+
+  it("[AC-016] cancelling the delete confirmation leaves the task unchanged in the list", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-401",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("Replace the smoke alarm battery");
+    await user.click(
+      screen.getByRole("button", { name: "Delete Replace the smoke alarm battery" }),
+    );
+    expect(
+      screen.getByText("Delete “Replace the smoke alarm battery”? It will not be recoverable."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+
+    expect(api.DELETE).not.toHaveBeenCalled();
+    expect(screen.getByText("Replace the smoke alarm battery")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Delete “Replace the smoke alarm battery”? It will not be recoverable."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("[AC-015] shows a message and keeps the task when the delete call fails", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-402",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Could not reach the server." },
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("Send Q4 VAT return");
+    await user.click(screen.getByRole("button", { name: "Delete Send Q4 VAT return" }));
+    await user.click(screen.getByRole("button", { name: "Delete task" }));
+
+    await waitFor(() => expect(api.DELETE).toHaveBeenCalled());
+    expect(await screen.findByText("Could not delete this task. Try again.")).toBeInTheDocument();
+    expect(screen.getByText("Send Q4 VAT return")).toBeInTheDocument();
   });
 });

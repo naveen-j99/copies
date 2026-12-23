@@ -195,10 +195,22 @@ export default function Screen() {
     );
     setToast("Reminder dismissed. The task stays open in your list.");
   }
+  // AC-015: confirming the delete calls DELETE /tasks/{id}; once it succeeds the task
+  // is removed from the list and no longer appears. AC-016: cancelling (handled by the
+  // caller clearing confirmId) never calls this, so the task stays unchanged.
   function destroy(t) {
-    setTasks((prev) => prev.filter((x) => x.id !== t.id));
     setConfirmId(null);
-    setToast("Deleted “" + t.title + "”.");
+    api
+      .DELETE("/tasks/{id}", { params: { path: { id: t.id } } })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setToast("Could not delete this task. Try again.");
+          return;
+        }
+        setTasks((prev) => prev.filter((x) => x.id !== t.id));
+        setToast("Deleted “" + t.title + "”.");
+      })
+      .catch(() => setToast("Could not delete this task. Try again."));
   }
 
   const filtersOn = status !== "all" || rung !== "any" || query.trim() !== "";

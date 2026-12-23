@@ -96,3 +96,9 @@ class TaskStatusUpdate(ApiModel):
     """PATCH /tasks/{id}/status: marks a task complete or reopens it (AC-013, AC-014)."""
 
     completed: bool
+
+
+class TaskDeleteResponse(ApiModel):
+    """DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015)."""
+
+    deleted: bool = True

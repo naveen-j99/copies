@@ -174,3 +174,15 @@ def update_task_status(
     row.updated_at = datetime.now(UTC)
     db.flush()
     return row
+
+
+def delete_task(db: DbSession, *, user_id: str, task_id: str) -> bool:
+    """AC-015: removes a task owned by the signed-in owner. Returns False when the task
+    does not exist, or belongs to another owner, so the two cases never resolve
+    differently (same generic not-found error as US-005/US-006)."""
+    row = get_task(db, user_id=user_id, task_id=task_id)
+    if row is None:
+        return False
+    db.delete(row)
+    db.flush()
+    return True

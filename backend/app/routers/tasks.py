@@ -19,8 +19,9 @@ from app.auth import current_user
 from app.database import get_db
 from app.errors import NOT_SIGNED_IN, TASK_NOT_FOUND, TITLE_REQUIRED
 from app.models import Task, User
-from app.schemas import TaskCreate, TaskRead, TaskStatusUpdate, TaskUpdate
+from app.schemas import TaskCreate, TaskDeleteResponse, TaskRead, TaskStatusUpdate, TaskUpdate
 from app.services import create_task as create_task_record
+from app.services import delete_task as delete_task_record
 from app.services import get_task as get_task_record
 from app.services import list_tasks as list_task_records
 from app.services import update_task as update_task_record
@@ -159,3 +160,26 @@ def update_task_status(
         raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
     session.commit()
     return _to_read(row)
+
+
+@router.delete(
+    "/tasks/{id}",
+    response_model=TaskDeleteResponse,
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.message},
+        TASK_NOT_FOUND.status_code: {"description": TASK_NOT_FOUND.message},
+    },
+)
+def delete_task(
+    id: str,
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> TaskDeleteResponse:
+    """AC-015: deletes a task owned by the signed-in owner, after client-side
+    confirmation. AC-016: a cancelled confirmation never calls this route, so the task
+    is left unchanged."""
+    deleted = delete_task_record(session, user_id=user.id, task_id=id)
+    if not deleted:
+        raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
+    session.commit()
+    return TaskDeleteResponse(deleted=True)

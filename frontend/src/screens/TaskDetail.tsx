@@ -11,7 +11,7 @@ import { api } from "@/api/client";
 
 const { Button, Card, CardContent, Input, Label, Textarea, Badge } = UI;
 
-const { ArrowLeft, AlertCircle, Plus, CheckCircle } = Icons;
+const { ArrowLeft, AlertCircle, Plus, CheckCircle, Trash } = Icons;
 
 const LINE = "rgb(226, 224, 214)";
 const CARD_SHADOW = "rgba(16, 41, 45, 0.08) 0px 1px 2px 0px, rgb(226, 224, 214) 0px 0px 0px 1px";
@@ -39,6 +39,9 @@ export default function Screen() {
   const [completed, setCompleted] = React.useState(false);
   const [statusBusy, setStatusBusy] = React.useState(false);
   const [statusError, setStatusError] = React.useState(null);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleting, setDeleting] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState(null);
 
   const busy = status === "submitting";
 
@@ -127,6 +130,22 @@ export default function Screen() {
     setCompleted(Boolean(data.completed));
   }
 
+  // AC-015: confirming the delete calls DELETE /tasks/{id}, then returns to the task
+  // list where the task no longer appears. AC-016: cancelling closes the prompt
+  // without calling the API, so the task remains unchanged.
+  async function handleDelete() {
+    if (deleting) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const { data, error } = await api.DELETE("/tasks/{id}", { params: { path: { id } } });
+    setDeleting(false);
+    if (error || !data) {
+      setDeleteError("Could not delete this task. Try again.");
+      return;
+    }
+    navigate("tasks");
+  }
+
   const focusable =
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors duration-200";
   const fieldStyle = (invalid) => ({
@@ -209,6 +228,71 @@ export default function Screen() {
                     {statusError}
                   </p>
                 ) : null}
+              </div>
+            ) : null}
+
+            {isEdit && loadState === "ready" ? (
+              <div className="mt-4">
+                {!deleteOpen ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={"min-h-[44px] " + focusable}
+                    style={{
+                      color: brand.accentColor,
+                      borderRadius: 3,
+                      outlineColor: brand.accentColor,
+                    }}
+                    onClick={() => {
+                      setDeleteOpen(true);
+                      setDeleteError(null);
+                    }}
+                  >
+                    <Trash size={14} aria-hidden="true" /> Delete task
+                  </Button>
+                ) : (
+                  <div
+                    className="flex flex-wrap items-center gap-3 px-3 py-3"
+                    style={{ border: "1px solid " + brand.accentColor, borderRadius: 3 }}
+                  >
+                    <p className="text-[13px]">Delete “{title}”? It will not be recoverable.</p>
+                    <span className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className={"min-h-[44px] " + focusable}
+                        style={{ borderRadius: 3, outlineColor: brand.accentColor }}
+                        onClick={() => setDeleteOpen(false)}
+                      >
+                        Keep it
+                      </Button>
+                      <Button
+                        type="button"
+                        disabled={deleting}
+                        className={"min-h-[44px] " + focusable}
+                        style={{
+                          backgroundColor: brand.primaryColor,
+                          color: brand.backgroundColor,
+                          borderRadius: 3,
+                          opacity: deleting ? 0.72 : 1,
+                          outlineColor: brand.accentColor,
+                        }}
+                        onClick={handleDelete}
+                      >
+                        {deleting ? "Deleting" : "Delete task"}
+                      </Button>
+                    </span>
+                    {deleteError ? (
+                      <p
+                        role="alert"
+                        className="w-full text-[12px] font-medium"
+                        style={{ color: brand.accentColor }}
+                      >
+                        {deleteError}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
               </div>
             ) : null}
 
