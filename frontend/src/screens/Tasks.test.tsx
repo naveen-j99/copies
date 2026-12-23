@@ -28,6 +28,8 @@ describe("My tasks", () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.mocked(api.POST).mockReset();
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
   });
 
   it("[AC-006] offers a sign-out control that opens a confirmation before anything happens", async () => {
@@ -81,5 +83,50 @@ describe("My tasks", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.localStorage.getItem("session_token")).toBe(token);
     expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-008] shows a newly created task as not completed with the details entered", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-200",
+          title: "Send Q4 VAT return",
+          notes: "Chase Mirela for the invoice",
+          dueDate: "2026-12-23",
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    expect(await screen.findByText("Send Q4 VAT return")).toBeInTheDocument();
+    expect(screen.getByText("Chase Mirela for the invoice")).toBeInTheDocument();
+    const checkbox = screen.getByLabelText("Mark Send Q4 VAT return complete") as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+  });
+
+  it("[AC-010] shows a task saved without a due date as having no due date", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-201",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    const title = await screen.findByText("Replace the smoke alarm battery");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getByText("No due date")).toBeInTheDocument();
+  });
+
+  it("[AC-008] the list shows nothing is saved yet when there are no tasks", async () => {
+    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
+    renderScreen();
+    expect(await screen.findByText("Your list is clear")).toBeInTheDocument();
   });
 });

@@ -9,12 +9,14 @@ same rule.
 """
 
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.models import Session as SessionRecord
+from app.models import Task
 
 SERVICES = {
     "redis-queue": "REDIS_URL",
@@ -75,3 +77,48 @@ def revoke_session(db: DbSession, session_row: SessionRecord) -> None:
     """AC-006: ends the session so it no longer grants access."""
     session_row.revoked_at = datetime.now(UTC)
     db.flush()
+
+
+def parse_due_date(value: str | None) -> datetime | None:
+    """AC-010: no due date given means none is stored. A due date given is an ISO date
+    (YYYY-MM-DD); anything else is rejected."""
+    if value is None or value == "":
+        return None
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError("due_date must be an ISO date (YYYY-MM-DD).") from exc
+    return datetime(parsed.year, parsed.month, parsed.day, tzinfo=UTC)
+
+
+def create_task(
+    db: DbSession, *, user_id: str, title: str, notes: str | None, due_date: str | None
+) -> Task:
+    """AC-008: saves a task as not completed with the title, notes and due date given.
+    AC-009: a title that is missing or blank is rejected and nothing is saved. AC-010: no
+    due date given is stored as no due date."""
+    cleaned_title = title.strip()
+    if not cleaned_title:
+        raise ValueError("A title is required.")
+    due = parse_due_date(due_date)
+    now = datetime.now(UTC)
+    task_row = Task(
+        id=str(uuid4()),
+        user_id=user_id,
+        title=cleaned_title,
+        notes=notes,
+        due_date=due,
+        completed=False,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(task_row)
+    db.flush()
+    return task_row
+
+
+def list_tasks(db: DbSession, *, user_id: str) -> list[Task]:
+    """AC-001/AC-003: only the signed-in owner's own tasks, oldest first."""
+    return list(
+        db.scalars(select(Task).where(Task.user_id == user_id).order_by(Task.created_at)).all()
+    )

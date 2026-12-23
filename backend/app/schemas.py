@@ -61,3 +61,23 @@ class LogoutResponse(ApiModel):
     """POST /auth/logout: confirms the current session was revoked (AC-006)."""
 
     revoked: bool = True
+
+
+class TaskCreate(ApiModel):
+    """POST /tasks: a new task. Title is required (AC-009); notes and due date are
+    optional (AC-010)."""
+
+    title: str
+    notes: str | None = None
+    due_date: str | None = None
+
+
+class TaskRead(ApiModel):
+    """GET /tasks and POST /tasks: one of the owner's own tasks, as created or listed
+    (AC-008, AC-010)."""
+
+    id: str
+    title: str
+    notes: str | None = None
+    due_date: str | None = None
+    completed: bool

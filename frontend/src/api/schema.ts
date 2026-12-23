@@ -69,6 +69,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tasks
+         * @description AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.
+         */
+        get: operations["list_tasks_tasks_get"];
+        put?: never;
+        /**
+         * Create Task
+         * @description AC-008: creates a task with a title, optional notes and an optional due date, as
+         *     not completed. AC-009: a missing title is rejected and nothing is saved. AC-010: no
+         *     due date is saved and listed as no due date.
+         */
+        post: operations["create_task_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -141,6 +167,36 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * TaskCreate
+         * @description POST /tasks: a new task. Title is required (AC-009); notes and due date are
+         *     optional (AC-010).
+         */
+        TaskCreate: {
+            /** Title */
+            title: string;
+            /** Notes */
+            notes?: string | null;
+            /** Duedate */
+            dueDate?: string | null;
+        };
+        /**
+         * TaskRead
+         * @description GET /tasks and POST /tasks: one of the owner's own tasks, as created or listed
+         *     (AC-008, AC-010).
+         */
+        TaskRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Notes */
+            notes?: string | null;
+            /** Duedate */
+            dueDate?: string | null;
+            /** Completed */
+            completed: boolean;
         };
         /** ValidationError */
         ValidationError: {
@@ -247,6 +303,71 @@ export interface operations {
             };
             /** @description Sign in first. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_tasks_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"][];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_task_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A title is required. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

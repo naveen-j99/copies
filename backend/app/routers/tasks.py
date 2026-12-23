@@ -12,27 +12,28 @@ and are not implemented here.
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api_model import ApiModel
 from app.auth import current_user
 from app.database import get_db
-from app.errors import NOT_SIGNED_IN
+from app.errors import NOT_SIGNED_IN, TITLE_REQUIRED
 from app.models import Task, User
+from app.schemas import TaskCreate, TaskRead
+from app.services import create_task as create_task_record
+from app.services import list_tasks as list_task_records
 
 router = APIRouter(tags=["Tasks"])
 
 
-class TaskRead(ApiModel):
-    """GET /tasks: one of the owner's own tasks."""
-
-    id: str
-    title: str
-    notes: str | None = None
-    due_date: str | None = None
-    completed: bool
+def _to_read(row: Task) -> TaskRead:
+    return TaskRead(
+        id=row.id,
+        title=row.title,
+        notes=row.notes,
+        due_date=row.due_date.date().isoformat() if row.due_date else None,
+        completed=row.completed,
+    )
 
 
 @router.get(
@@ -45,16 +46,36 @@ def list_tasks(
     session: Annotated[Session, Depends(get_db)],
 ) -> list[TaskRead]:
     """AC-001/AC-003: only the signed-in owner's own tasks, never another owner's."""
-    rows = session.scalars(
-        select(Task).where(Task.user_id == user.id).order_by(Task.created_at)
-    ).all()
-    return [
-        TaskRead(
-            id=row.id,
-            title=row.title,
-            notes=row.notes,
-            due_date=row.due_date.date().isoformat() if row.due_date else None,
-            completed=row.completed,
+    rows = list_task_records(session, user_id=user.id)
+    return [_to_read(row) for row in rows]
+
+
+@router.post(
+    "/tasks",
+    response_model=TaskRead,
+    status_code=201,
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.message},
+        TITLE_REQUIRED.status_code: {"description": TITLE_REQUIRED.message},
+    },
+)
+def create_task(
+    body: TaskCreate,
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> TaskRead:
+    """AC-008: creates a task with a title, optional notes and an optional due date, as
+    not completed. AC-009: a missing title is rejected and nothing is saved. AC-010: no
+    due date is saved and listed as no due date."""
+    try:
+        row = create_task_record(
+            session,
+            user_id=user.id,
+            title=body.title,
+            notes=body.notes,
+            due_date=body.due_date,
         )
-        for row in rows
-    ]
+    except ValueError as exc:
+        raise HTTPException(TITLE_REQUIRED.status_code, TITLE_REQUIRED.message) from exc
+    session.commit()
+    return _to_read(row)
