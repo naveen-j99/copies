@@ -44,6 +44,7 @@ class Task(Base):
     title: Mapped[str] = mapped_column(Text, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    due_date_has_time: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     completed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     reminder_dismissed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True

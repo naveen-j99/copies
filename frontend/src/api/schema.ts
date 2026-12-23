@@ -69,6 +69,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Tasks
+         * @description AC-001/AC-003: only the signed-in owner's own tasks, never another owner's.
+         */
+        get: operations["list_tasks_tasks_get"];
+        put?: never;
+        /**
+         * Create Task
+         * @description AC-008: creates a task with a title, optional notes and an optional due date, as
+         *     not completed. AC-009: a missing title is rejected and nothing is saved. AC-010: no
+         *     due date is saved and listed as no due date.
+         */
+        post: operations["create_task_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task
+         * @description AC-011: fetch a single task owned by the signed-in owner.
+         */
+        get: operations["get_task_tasks__id__get"];
+        /**
+         * Update Task
+         * @description AC-011: edit a task's title, notes and due date. AC-012: a cleared title is
+         *     rejected and the task keeps its original details.
+         */
+        put: operations["update_task_tasks__id__put"];
+        post?: never;
+        /**
+         * Delete Task
+         * @description AC-015: deletes a task owned by the signed-in owner, after client-side
+         *     confirmation. AC-016: a cancelled confirmation never calls this route, so the task
+         *     is left unchanged.
+         */
+        delete: operations["delete_task_tasks__id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/tasks/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Task Status
+         * @description AC-013: marks a not-completed task complete. AC-014: reopens a completed task
+         *     back to not-completed.
+         */
+        patch: operations["update_task_status_tasks__id__status_patch"];
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -141,6 +219,68 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * TaskCreate
+         * @description POST /tasks: a new task. Title is required (AC-009); notes and due date are
+         *     optional (AC-010).
+         */
+        TaskCreate: {
+            /** Title */
+            title: string;
+            /** Notes */
+            notes?: string | null;
+            /** Duedate */
+            dueDate?: string | null;
+        };
+        /**
+         * TaskDeleteResponse
+         * @description DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015).
+         */
+        TaskDeleteResponse: {
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+        };
+        /**
+         * TaskRead
+         * @description GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
+         *     own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).
+         */
+        TaskRead: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Notes */
+            notes?: string | null;
+            /** Duedate */
+            dueDate?: string | null;
+            /** Completed */
+            completed: boolean;
+        };
+        /**
+         * TaskStatusUpdate
+         * @description PATCH /tasks/{id}/status: marks a task complete or reopens it (AC-013, AC-014).
+         */
+        TaskStatusUpdate: {
+            /** Completed */
+            completed: boolean;
+        };
+        /**
+         * TaskUpdate
+         * @description PUT /tasks/{id}: the task's edited title, notes and due date. Title is required
+         *     (AC-012); notes and due date may be cleared by sending null.
+         */
+        TaskUpdate: {
+            /** Title */
+            title: string;
+            /** Notes */
+            notes?: string | null;
+            /** Duedate */
+            dueDate?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -251,6 +391,257 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    list_tasks_tasks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"][];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_task_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A title is required. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_task_tasks__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_tasks__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A title is required. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_task_tasks__id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDeleteResponse"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_status_tasks__id__status_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskStatusUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

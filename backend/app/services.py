@@ -9,12 +9,14 @@ same rule.
 """
 
 import os
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from uuid import uuid4
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.models import Session as SessionRecord
+from app.models import Task
 
 SERVICES = {
     "redis-queue": "REDIS_URL",
@@ -75,3 +77,127 @@ def revoke_session(db: DbSession, session_row: SessionRecord) -> None:
     """AC-006: ends the session so it no longer grants access."""
     session_row.revoked_at = datetime.now(UTC)
     db.flush()
+
+
+def parse_due_date(value: str | None) -> datetime | None:
+    """AC-010: no due date given means none is stored. A due date given is either an
+    ISO date (YYYY-MM-DD) or a full ISO date-time (YYYY-MM-DDTHH:MM:SS); anything else
+    is rejected."""
+    if value is None or value == "":
+        return None
+    if "T" in value:
+        try:
+            parsed_dt = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("due_date must be an ISO date or date-time.") from exc
+        return parsed_dt if parsed_dt.tzinfo is not None else parsed_dt.replace(tzinfo=UTC)
+    try:
+        parsed = date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError("due_date must be an ISO date (YYYY-MM-DD).") from exc
+    return datetime(parsed.year, parsed.month, parsed.day, tzinfo=UTC)
+
+
+def _due_date_has_time(value: str | None) -> bool:
+    """Whether the due date given included a time of day, so it can be read back in
+    the same shape it was saved (AC-009/AC-010/AC-011)."""
+    return bool(value) and "T" in value
+
+
+def create_task(
+    db: DbSession, *, user_id: str, title: str, notes: str | None, due_date: str | None
+) -> Task:
+    """AC-008: saves a task as not completed with the title, notes and due date given.
+    AC-009: a title that is missing or blank is rejected and nothing is saved. AC-010: no
+    due date given is stored as no due date."""
+    cleaned_title = title.strip()
+    if not cleaned_title:
+        raise ValueError("A title is required.")
+    due = parse_due_date(due_date)
+    now = datetime.now(UTC)
+    task_row = Task(
+        id=str(uuid4()),
+        user_id=user_id,
+        title=cleaned_title,
+        notes=notes,
+        due_date=due,
+        due_date_has_time=_due_date_has_time(due_date),
+        completed=False,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(task_row)
+    db.flush()
+    return task_row
+
+
+def list_tasks(db: DbSession, *, user_id: str) -> list[Task]:
+    """AC-001/AC-003: only the signed-in owner's own tasks, oldest first."""
+    return list(
+        db.scalars(select(Task).where(Task.user_id == user_id).order_by(Task.created_at)).all()
+    )
+
+
+def get_task(db: DbSession, *, user_id: str, task_id: str) -> Task | None:
+    """AC-011: fetch a single task owned by the signed-in owner. Returns None when the
+    task does not exist, or belongs to another owner: the two cases never resolve
+    differently (US-005 keeps the generic not-found error)."""
+    row = db.get(Task, task_id)
+    if row is None or row.user_id != user_id:
+        return None
+    return row
+
+
+def update_task(
+    db: DbSession,
+    *,
+    user_id: str,
+    task_id: str,
+    title: str,
+    notes: str | None,
+    due_date: str | None,
+) -> Task | None:
+    """AC-011: edit a task's title, notes and due date, and return the updated row.
+    AC-012: a missing or blank title is rejected and nothing is saved. Returns None
+    when the task does not exist, or belongs to another owner."""
+    row = get_task(db, user_id=user_id, task_id=task_id)
+    if row is None:
+        return None
+    cleaned_title = title.strip()
+    if not cleaned_title:
+        raise ValueError("A title is required.")
+    due = parse_due_date(due_date)
+    row.title = cleaned_title
+    row.notes = notes
+    row.due_date = due
+    row.due_date_has_time = _due_date_has_time(due_date)
+    row.updated_at = datetime.now(UTC)
+    db.flush()
+    return row
+
+
+def update_task_status(
+    db: DbSession, *, user_id: str, task_id: str, completed: bool
+) -> Task | None:
+    """AC-013: marks a not-completed task complete. AC-014: reopens a completed task
+    back to not-completed. Returns None when the task does not exist, or belongs to
+    another owner."""
+    row = get_task(db, user_id=user_id, task_id=task_id)
+    if row is None:
+        return None
+    row.completed = completed
+    row.updated_at = datetime.now(UTC)
+    db.flush()
+    return row
+
+
+def delete_task(db: DbSession, *, user_id: str, task_id: str) -> bool:
+    """AC-015: removes a task owned by the signed-in owner. Returns False when the task
+    does not exist, or belongs to another owner, so the two cases never resolve
+    differently (same generic not-found error as US-005/US-006)."""
+    row = get_task(db, user_id=user_id, task_id=task_id)
+    if row is None:
+        return False
+    db.delete(row)
+    db.flush()
+    return True

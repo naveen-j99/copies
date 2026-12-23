@@ -61,3 +61,44 @@ class LogoutResponse(ApiModel):
     """POST /auth/logout: confirms the current session was revoked (AC-006)."""
 
     revoked: bool = True
+
+
+class TaskCreate(ApiModel):
+    """POST /tasks: a new task. Title is required (AC-009); notes and due date are
+    optional (AC-010)."""
+
+    title: str
+    notes: str | None = None
+    due_date: str | None = None
+
+
+class TaskRead(ApiModel):
+    """GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
+    own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."""
+
+    id: str
+    title: str
+    notes: str | None = None
+    due_date: str | None = None
+    completed: bool
+
+
+class TaskUpdate(ApiModel):
+    """PUT /tasks/{id}: the task's edited title, notes and due date. Title is required
+    (AC-012); notes and due date may be cleared by sending null."""
+
+    title: str
+    notes: str | None = None
+    due_date: str | None = None
+
+
+class TaskStatusUpdate(ApiModel):
+    """PATCH /tasks/{id}/status: marks a task complete or reopens it (AC-013, AC-014)."""
+
+    completed: bool
+
+
+class TaskDeleteResponse(ApiModel):
+    """DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015)."""
+
+    deleted: bool = True

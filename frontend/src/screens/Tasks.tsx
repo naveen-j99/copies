@@ -16,73 +16,6 @@ const { Plus, Search, X, Clock, Trash, Edit, AlertCircle, CheckCircle } = Icons;
 const OWNER_EMAIL = "naveen.junupala@quorq.ai";
 const TODAY = new Date(2026, 11, 22); // Tue 22 December 2026
 
-const TASKS = [
-  {
-    id: "t-114",
-    title: "File the Q4 VAT return",
-    notes: "Figures are in the November ledger export.",
-    due_date: "2026-12-18",
-    completed: false,
-    reminder_dismissed_at: null,
-  },
-  {
-    id: "t-118",
-    title: "Send December invoices to Brightmoor Dental",
-    notes: "Two visits plus the x-ray plates.",
-    due_date: "2026-12-22",
-    completed: false,
-    reminder_dismissed_at: null,
-  },
-  {
-    id: "t-121",
-    title: "Renew the house insurance before it lapses",
-    notes: "Quote from Aviva expires on the 27th.",
-    due_date: "2026-12-23",
-    completed: false,
-    reminder_dismissed_at: null,
-  },
-  {
-    id: "t-109",
-    title: "Book the Golf in for its MOT",
-    notes: "Garage on Mill Lane, ask for an early slot.",
-    due_date: "2026-12-24",
-    completed: false,
-    reminder_dismissed_at: null,
-  },
-  {
-    id: "t-125",
-    title: "Draft the 2027 budget sheet",
-    notes: "Start from last year's tab and update the rates.",
-    due_date: "2027-01-09",
-    completed: false,
-    reminder_dismissed_at: null,
-  },
-  {
-    id: "t-103",
-    title: "Replace the kitchen smoke alarm battery",
-    notes: "",
-    due_date: null,
-    completed: false,
-    reminder_dismissed_at: null,
-  },
-  {
-    id: "t-098",
-    title: "Pay the pension top-up for December",
-    notes: "",
-    due_date: "2026-12-15",
-    completed: true,
-    reminder_dismissed_at: "2026-12-15",
-  },
-  {
-    id: "t-101",
-    title: "Confirm Gran's lift on Boxing Day",
-    notes: "Pick up at half ten from Selly Oak.",
-    due_date: "2026-12-20",
-    completed: true,
-    reminder_dismissed_at: null,
-  },
-];
-
 const STATUS_TABS = [
   { key: "all", label: "All" },
   { key: "open", label: "Open" },
@@ -134,19 +67,55 @@ function dueLabel(t) {
   });
 }
 
+// GET /tasks returns dueDate (camelCase, per TaskRead) and no reminder bookkeeping:
+// the reminder dismissal below is a local, in-browser affordance only.
+function fromApi(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    notes: row.notes || "",
+    due_date: row.dueDate ?? null,
+    completed: row.completed,
+    reminder_dismissed_at: null,
+  };
+}
+
 export default function Screen() {
   const navigate = useNavigate();
-  const [tasks, setTasks] = React.useState(TASKS);
+  const [tasks, setTasks] = React.useState([]);
   const [status, setStatus] = React.useState("all");
   const [rung, setRung] = React.useState("any");
   const [query, setQuery] = React.useState("");
-  const [view, setView] = React.useState("ready"); // ready | loading | error | empty | expired
+  const [view, setView] = React.useState("loading"); // loading | ready | error | empty | expired
   const [confirmId, setConfirmId] = React.useState(null);
   const [toast, setToast] = React.useState(null);
   const [signOutOpen, setSignOutOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const [syncedAt, setSyncedAt] = React.useState("09:12");
   const dialogRef = React.useRef(null);
+
+  // AC-008/AC-010: the list the owner sees is loaded straight from GET /tasks, so a
+  // task just created -- not completed, with the details entered, or with no due date
+  // when none was given -- shows up here.
+  const load = React.useCallback(() => {
+    setView("loading");
+    api
+      .GET("/tasks")
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setView("error");
+          return;
+        }
+        const mapped = data.map(fromApi);
+        setTasks(mapped);
+        setView(mapped.length === 0 ? "empty" : "ready");
+      })
+      .catch(() => setView("error"));
+  }, []);
+
+  React.useEffect(() => {
+    load();
+  }, [load]);
 
   // AC-006: sign out revokes the session on the server, then clears the token kept on
   // this device, then sends the owner back to Sign in. The token is cleared and the
@@ -193,9 +162,32 @@ export default function Screen() {
     return true;
   });
 
+  // AC-013/AC-014: marking a task complete or reopening it is saved through
+  // PATCH /tasks/{id}/status. The row flips back if the call fails.
   function toggle(t) {
-    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, completed: !x.completed } : x)));
-    setToast(t.completed ? "Reopened “" + t.title + "”." : "Marked “" + t.title + "” complete.");
+    const nextCompleted = !t.completed;
+    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, completed: nextCompleted } : x)));
+    api
+      .PATCH("/tasks/{id}/status", {
+        params: { path: { id: t.id } },
+        body: { completed: nextCompleted },
+      })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setTasks((prev) =>
+            prev.map((x) => (x.id === t.id ? { ...x, completed: t.completed } : x)),
+          );
+          setToast("Could not save that change. Try again.");
+          return;
+        }
+        setToast(
+          nextCompleted ? "Marked “" + t.title + "” complete." : "Reopened “" + t.title + "”.",
+        );
+      })
+      .catch(() => {
+        setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, completed: t.completed } : x)));
+        setToast("Could not save that change. Try again.");
+      });
   }
   function dismissReminder(t) {
     setTasks((prev) =>
@@ -203,10 +195,22 @@ export default function Screen() {
     );
     setToast("Reminder dismissed. The task stays open in your list.");
   }
+  // AC-015: confirming the delete calls DELETE /tasks/{id}; once it succeeds the task
+  // is removed from the list and no longer appears. AC-016: cancelling (handled by the
+  // caller clearing confirmId) never calls this, so the task stays unchanged.
   function destroy(t) {
-    setTasks((prev) => prev.filter((x) => x.id !== t.id));
     setConfirmId(null);
-    setToast("Deleted “" + t.title + "”.");
+    api
+      .DELETE("/tasks/{id}", { params: { path: { id: t.id } } })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setToast("Could not delete this task. Try again.");
+          return;
+        }
+        setTasks((prev) => prev.filter((x) => x.id !== t.id));
+        setToast("Deleted “" + t.title + "”.");
+      })
+      .catch(() => setToast("Could not delete this task. Try again."));
   }
 
   const filtersOn = status !== "all" || rung !== "any" || query.trim() !== "";
@@ -470,7 +474,8 @@ export default function Screen() {
                       style={{ outlineColor: brand.primaryColor }}
                       onClick={() => {
                         setSyncedAt("09:41");
-                        setToast("List refreshed. Nothing changed since 09:12.");
+                        load();
+                        setToast("List refreshed.");
                       }}
                     >
                       Refresh
@@ -566,7 +571,7 @@ export default function Screen() {
                           borderRadius: "3px",
                           outlineColor: brand.accentColor,
                         }}
-                        onClick={() => setView("ready")}
+                        onClick={load}
                       >
                         Try again
                       </Button>
@@ -718,6 +723,7 @@ export default function Screen() {
                                   {(b === "today" || b === "soon") && !t.completed && (
                                     <Badge>Due soon</Badge>
                                   )}
+                                  {t.completed && <Badge variant="accent">Completed</Badge>}
                                 </span>
                               </span>
                               <span className="flex shrink-0 gap-[6px]">

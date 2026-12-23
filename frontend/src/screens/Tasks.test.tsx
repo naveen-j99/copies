@@ -10,6 +10,8 @@ vi.mock("@/api/client", () => ({
   api: {
     GET: vi.fn(),
     POST: vi.fn(),
+    PATCH: vi.fn(),
+    DELETE: vi.fn(),
   },
 }));
 
@@ -28,6 +30,10 @@ describe("My tasks", () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.mocked(api.POST).mockReset();
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
   });
 
   it("[AC-006] offers a sign-out control that opens a confirmation before anything happens", async () => {
@@ -81,5 +87,266 @@ describe("My tasks", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.localStorage.getItem("session_token")).toBe(token);
     expect(api.POST).not.toHaveBeenCalled();
+  });
+
+  it("[AC-008] shows a newly created task as not completed with the details entered", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-200",
+          title: "Send Q4 VAT return",
+          notes: "Chase Mirela for the invoice",
+          dueDate: "2026-12-23",
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    expect(await screen.findByText("Send Q4 VAT return")).toBeInTheDocument();
+    expect(screen.getByText("Chase Mirela for the invoice")).toBeInTheDocument();
+    const checkbox = screen.getByLabelText("Mark Send Q4 VAT return complete") as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+  });
+
+  it("[AC-010] shows a task saved without a due date as having no due date", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-201",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    renderScreen();
+    const title = await screen.findByText("Replace the smoke alarm battery");
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getByText("No due date")).toBeInTheDocument();
+  });
+
+  it("[AC-008] the list shows nothing is saved yet when there are no tasks", async () => {
+    vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
+    renderScreen();
+    expect(await screen.findByText("Your list is clear")).toBeInTheDocument();
+  });
+
+  it("[AC-013] marking a task complete shows it as completed and visually distinguished from open tasks", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-300",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: "t-300",
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: true,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    const checkbox = (await screen.findByLabelText(
+      "Mark Send Q4 VAT return complete",
+    )) as HTMLInputElement;
+    await user.click(checkbox);
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: "t-300" } },
+        body: { completed: true },
+      }),
+    );
+    const title = await screen.findByText("Send Q4 VAT return");
+    expect(title).toHaveStyle({ textDecoration: "line-through" });
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getAllByText("Completed").length).toBeGreaterThan(0);
+  });
+
+  it("[AC-014] reopening a completed task returns it to the not-completed state", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-301",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: true,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: "t-301",
+        title: "Replace the smoke alarm battery",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    const checkbox = (await screen.findByLabelText(
+      "Reopen Replace the smoke alarm battery",
+    )) as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    await user.click(checkbox);
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: "t-301" } },
+        body: { completed: false },
+      }),
+    );
+    await waitFor(() => expect(checkbox.checked).toBe(false));
+    const title = screen.getByText("Replace the smoke alarm battery");
+    expect(title).toHaveStyle({ textDecoration: "none" });
+  });
+
+  it("[AC-013] keeps the task open and shows a message when marking it complete fails", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-302",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Could not reach the server." },
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    const checkbox = (await screen.findByLabelText(
+      "Mark Send Q4 VAT return complete",
+    )) as HTMLInputElement;
+    await user.click(checkbox);
+
+    await waitFor(() => expect(api.PATCH).toHaveBeenCalled());
+    await waitFor(() => expect(checkbox.checked).toBe(false));
+    expect(await screen.findByText("Could not save that change. Try again.")).toBeInTheDocument();
+  });
+
+  it("[AC-015] deleting a task and confirming removes it and it no longer appears in the list", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-400",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValue({ data: { deleted: true }, error: undefined } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("Send Q4 VAT return");
+    await user.click(screen.getByRole("button", { name: "Delete Send Q4 VAT return" }));
+    expect(
+      screen.getByText("Delete “Send Q4 VAT return”? It will not be recoverable."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Delete task" }));
+
+    await waitFor(() =>
+      expect(api.DELETE).toHaveBeenCalledWith("/tasks/{id}", {
+        params: { path: { id: "t-400" } },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("Send Q4 VAT return")).not.toBeInTheDocument());
+    expect(await screen.findByText("Deleted “Send Q4 VAT return”.")).toBeInTheDocument();
+  });
+
+  it("[AC-016] cancelling the delete confirmation leaves the task unchanged in the list", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-401",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("Replace the smoke alarm battery");
+    await user.click(
+      screen.getByRole("button", { name: "Delete Replace the smoke alarm battery" }),
+    );
+    expect(
+      screen.getByText("Delete “Replace the smoke alarm battery”? It will not be recoverable."),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep it" }));
+
+    expect(api.DELETE).not.toHaveBeenCalled();
+    expect(screen.getByText("Replace the smoke alarm battery")).toBeInTheDocument();
+    expect(
+      screen.queryByText("Delete “Replace the smoke alarm battery”? It will not be recoverable."),
+    ).not.toBeInTheDocument();
+  });
+
+  it("[AC-015] shows a message and keeps the task when the delete call fails", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-402",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.DELETE).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Could not reach the server." },
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    await screen.findByText("Send Q4 VAT return");
+    await user.click(screen.getByRole("button", { name: "Delete Send Q4 VAT return" }));
+    await user.click(screen.getByRole("button", { name: "Delete task" }));
+
+    await waitFor(() => expect(api.DELETE).toHaveBeenCalled());
+    expect(await screen.findByText("Could not delete this task. Try again.")).toBeInTheDocument();
+    expect(screen.getByText("Send Q4 VAT return")).toBeInTheDocument();
   });
 });
