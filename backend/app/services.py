@@ -80,15 +80,28 @@ def revoke_session(db: DbSession, session_row: SessionRecord) -> None:
 
 
 def parse_due_date(value: str | None) -> datetime | None:
-    """AC-010: no due date given means none is stored. A due date given is an ISO date
-    (YYYY-MM-DD); anything else is rejected."""
+    """AC-010: no due date given means none is stored. A due date given is either an
+    ISO date (YYYY-MM-DD) or a full ISO date-time (YYYY-MM-DDTHH:MM:SS); anything else
+    is rejected."""
     if value is None or value == "":
         return None
+    if "T" in value:
+        try:
+            parsed_dt = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("due_date must be an ISO date or date-time.") from exc
+        return parsed_dt if parsed_dt.tzinfo is not None else parsed_dt.replace(tzinfo=UTC)
     try:
         parsed = date.fromisoformat(value)
     except ValueError as exc:
         raise ValueError("due_date must be an ISO date (YYYY-MM-DD).") from exc
     return datetime(parsed.year, parsed.month, parsed.day, tzinfo=UTC)
+
+
+def _due_date_has_time(value: str | None) -> bool:
+    """Whether the due date given included a time of day, so it can be read back in
+    the same shape it was saved (AC-009/AC-010/AC-011)."""
+    return bool(value) and "T" in value
 
 
 def create_task(
@@ -108,6 +121,7 @@ def create_task(
         title=cleaned_title,
         notes=notes,
         due_date=due,
+        due_date_has_time=_due_date_has_time(due_date),
         completed=False,
         created_at=now,
         updated_at=now,
@@ -156,6 +170,7 @@ def update_task(
     row.title = cleaned_title
     row.notes = notes
     row.due_date = due
+    row.due_date_has_time = _due_date_has_time(due_date)
     row.updated_at = datetime.now(UTC)
     db.flush()
     return row

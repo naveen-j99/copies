@@ -31,11 +31,19 @@ router = APIRouter(tags=["Tasks"])
 
 
 def _to_read(row: Task) -> TaskRead:
+    due_date_value = None
+    if row.due_date is not None:
+        naive_due_date = row.due_date.replace(tzinfo=None)
+        due_date_value = (
+            naive_due_date.isoformat()
+            if row.due_date_has_time
+            else naive_due_date.date().isoformat()
+        )
     return TaskRead(
         id=row.id,
         title=row.title,
         notes=row.notes,
-        due_date=row.due_date.date().isoformat() if row.due_date else None,
+        due_date=due_date_value,
         completed=row.completed,
     )
 
@@ -80,7 +88,7 @@ def create_task(
             due_date=body.due_date,
         )
     except ValueError as exc:
-        raise HTTPException(TITLE_REQUIRED.status_code, TITLE_REQUIRED.message) from exc
+        raise HTTPException(TITLE_REQUIRED.status_code, [TITLE_REQUIRED.message]) from exc
     session.commit()
     return _to_read(row)
 
@@ -132,7 +140,7 @@ def update_task(
             due_date=body.due_date,
         )
     except ValueError as exc:
-        raise HTTPException(TITLE_REQUIRED.status_code, TITLE_REQUIRED.message) from exc
+        raise HTTPException(TITLE_REQUIRED.status_code, [TITLE_REQUIRED.message]) from exc
     if row is None:
         raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
     session.commit()
