@@ -109,3 +109,20 @@ class TaskDeleteResponse(ApiModel):
     """DELETE /tasks/{id}: confirms the owner's task was deleted (AC-015)."""
 
     deleted: bool = True
+
+
+class ReminderRead(ApiModel):
+    """GET /reminders: one of the signed-in owner's open, non-dismissed tasks whose due
+    date has arrived or passed (AC-024). A task that is completed, dismissed, or whose
+    due date is in the future never appears here (AC-025, AC-026)."""
+
+    task_id: str
+    title: str
+    due_date: str
+
+
+class ReminderDismissResponse(ApiModel):
+    """POST /reminders/{task_id}/dismiss: confirms the task's in-app reminder was
+    dismissed, without completing the task (AC-025)."""
+
+    dismissed: bool = True

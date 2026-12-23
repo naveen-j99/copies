@@ -148,6 +148,47 @@ export interface paths {
         patch: operations["update_task_status_tasks__id__status_patch"];
         trace?: never;
     };
+    "/reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reminders
+         * @description AC-024: open, non-dismissed tasks whose due date has arrived or passed.
+         *     AC-026: an empty list when none are due.
+         */
+        get: operations["list_reminders_reminders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reminders/{task_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss Reminder
+         * @description AC-025: dismisses the task's in-app reminder without completing the task.
+         */
+        post: operations["dismiss_reminder_reminders__task_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -220,6 +261,32 @@ export interface components {
             email: string;
             /** Role */
             role: string;
+        };
+        /**
+         * ReminderDismissResponse
+         * @description POST /reminders/{task_id}/dismiss: confirms the task's in-app reminder was
+         *     dismissed, without completing the task (AC-025).
+         */
+        ReminderDismissResponse: {
+            /**
+             * Dismissed
+             * @default true
+             */
+            dismissed: boolean;
+        };
+        /**
+         * ReminderRead
+         * @description GET /reminders: one of the signed-in owner's open, non-dismissed tasks whose due
+         *     date has arrived or passed (AC-024). A task that is completed, dismissed, or whose
+         *     due date is in the future never appears here (AC-025, AC-026).
+         */
+        ReminderRead: {
+            /** Taskid */
+            taskId: string;
+            /** Title */
+            title: string;
+            /** Duedate */
+            dueDate: string;
         };
         /**
          * TaskCreate
@@ -634,6 +701,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reminders_reminders_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderRead"][];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    dismiss_reminder_reminders__task_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderDismissResponse"];
                 };
             };
             /** @description Sign in first. */
