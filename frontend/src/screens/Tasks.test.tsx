@@ -10,6 +10,7 @@ vi.mock("@/api/client", () => ({
   api: {
     GET: vi.fn(),
     POST: vi.fn(),
+    PATCH: vi.fn(),
   },
 }));
 
@@ -29,6 +30,7 @@ describe("My tasks", () => {
     window.localStorage.clear();
     vi.mocked(api.POST).mockReset();
     vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PATCH).mockReset();
     vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
   });
 
@@ -128,5 +130,124 @@ describe("My tasks", () => {
     vi.mocked(api.GET).mockResolvedValue({ data: [], error: undefined } as never);
     renderScreen();
     expect(await screen.findByText("Your list is clear")).toBeInTheDocument();
+  });
+
+  it("[AC-013] marking a task complete shows it as completed and visually distinguished from open tasks", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-300",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: "t-300",
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: true,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    const checkbox = (await screen.findByLabelText(
+      "Mark Send Q4 VAT return complete",
+    )) as HTMLInputElement;
+    await user.click(checkbox);
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: "t-300" } },
+        body: { completed: true },
+      }),
+    );
+    const title = await screen.findByText("Send Q4 VAT return");
+    expect(title).toHaveStyle({ textDecoration: "line-through" });
+    const row = title.closest("li") as HTMLElement;
+    expect(within(row).getAllByText("Completed").length).toBeGreaterThan(0);
+  });
+
+  it("[AC-014] reopening a completed task returns it to the not-completed state", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-301",
+          title: "Replace the smoke alarm battery",
+          notes: null,
+          dueDate: null,
+          completed: true,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: "t-301",
+        title: "Replace the smoke alarm battery",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    const checkbox = (await screen.findByLabelText(
+      "Reopen Replace the smoke alarm battery",
+    )) as HTMLInputElement;
+    expect(checkbox.checked).toBe(true);
+    await user.click(checkbox);
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: "t-301" } },
+        body: { completed: false },
+      }),
+    );
+    await waitFor(() => expect(checkbox.checked).toBe(false));
+    const title = screen.getByText("Replace the smoke alarm battery");
+    expect(title).toHaveStyle({ textDecoration: "none" });
+  });
+
+  it("[AC-013] keeps the task open and shows a message when marking it complete fails", async () => {
+    vi.mocked(api.GET).mockResolvedValue({
+      data: [
+        {
+          id: "t-302",
+          title: "Send Q4 VAT return",
+          notes: null,
+          dueDate: null,
+          completed: false,
+        },
+      ],
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Could not reach the server." },
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderScreen();
+
+    const checkbox = (await screen.findByLabelText(
+      "Mark Send Q4 VAT return complete",
+    )) as HTMLInputElement;
+    await user.click(checkbox);
+
+    await waitFor(() => expect(api.PATCH).toHaveBeenCalled());
+    await waitFor(() => expect(checkbox.checked).toBe(false));
+    expect(await screen.findByText("Could not save that change. Try again.")).toBeInTheDocument();
   });
 });

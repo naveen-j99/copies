@@ -9,9 +9,9 @@ import { brand } from "@/lib/brand";
 import { useNavigate } from "@/lib/navigate";
 import { api } from "@/api/client";
 
-const { Button, Card, CardContent, Input, Label, Textarea } = UI;
+const { Button, Card, CardContent, Input, Label, Textarea, Badge } = UI;
 
-const { ArrowLeft, AlertCircle, Plus } = Icons;
+const { ArrowLeft, AlertCircle, Plus, CheckCircle } = Icons;
 
 const LINE = "rgb(226, 224, 214)";
 const CARD_SHADOW = "rgba(16, 41, 45, 0.08) 0px 1px 2px 0px, rgb(226, 224, 214) 0px 0px 0px 1px";
@@ -36,6 +36,9 @@ export default function Screen() {
   const [formError, setFormError] = React.useState(null);
   const [status, setStatus] = React.useState("idle"); // idle | submitting
   const [loadState, setLoadState] = React.useState(isEdit ? "loading" : "ready"); // loading | ready | error
+  const [completed, setCompleted] = React.useState(false);
+  const [statusBusy, setStatusBusy] = React.useState(false);
+  const [statusError, setStatusError] = React.useState(null);
 
   const busy = status === "submitting";
 
@@ -54,6 +57,7 @@ export default function Screen() {
         setTitle(data.title);
         setNotes(data.notes || "");
         setDueDate(data.dueDate || "");
+        setCompleted(Boolean(data.completed));
         setLoadState("ready");
       })
       .catch(() => {
@@ -99,6 +103,30 @@ export default function Screen() {
     navigate("tasks");
   }
 
+  // AC-013/AC-014: mark the task complete or reopen it. The task is shown as
+  // completed and visually distinguished from open tasks once this saves, and
+  // reopening returns it to the not-completed state.
+  async function handleStatusToggle() {
+    if (statusBusy) return;
+    const nextCompleted = !completed;
+    setStatusBusy(true);
+    setStatusError(null);
+    const { data, error } = await api.PATCH("/tasks/{id}/status", {
+      params: { path: { id } },
+      body: { completed: nextCompleted },
+    });
+    setStatusBusy(false);
+    if (error || !data) {
+      setStatusError(
+        nextCompleted
+          ? "Could not mark this task complete. Try again."
+          : "Could not reopen this task. Try again.",
+      );
+      return;
+    }
+    setCompleted(Boolean(data.completed));
+  }
+
   const focusable =
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors duration-200";
   const fieldStyle = (invalid) => ({
@@ -122,16 +150,67 @@ export default function Screen() {
           style={{ borderRadius: 3, boxShadow: CARD_SHADOW, backgroundColor: "#fff" }}
         >
           <CardContent className="p-6">
-            <h1
-              className="text-[28px] font-semibold leading-tight"
-              style={{ fontFamily: brand.fontHeading }}
-            >
-              {isEdit ? "Edit task" : "Write a new task"}
-            </h1>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h1
+                className="text-[28px] font-semibold leading-tight"
+                style={{
+                  fontFamily: brand.fontHeading,
+                  textDecoration: isEdit && completed ? "line-through" : "none",
+                  color: isEdit && completed ? brand.neutralColor : brand.primaryColor,
+                }}
+              >
+                {isEdit ? "Edit task" : "Write a new task"}
+              </h1>
+              {isEdit && loadState === "ready" ? (
+                completed ? (
+                  <Badge variant="accent">Completed</Badge>
+                ) : null
+              ) : null}
+            </div>
             <p className="mt-2 text-[13px]" style={{ color: brand.neutralColor }}>
               A title is required. Notes and a due date are optional -- leave the due date blank and
               the task is saved with no due date.
             </p>
+
+            {isEdit && loadState === "ready" ? (
+              <div
+                className="mt-4 flex flex-wrap items-center gap-3 px-3 py-3"
+                style={{ border: "1px solid " + LINE, borderRadius: 3 }}
+              >
+                <span className="text-[13px]" style={{ color: brand.neutralColor }}>
+                  {completed ? (
+                    <span className="flex items-center gap-2">
+                      <CheckCircle size={14} aria-hidden="true" /> This task is completed.
+                    </span>
+                  ) : (
+                    "This task is not completed."
+                  )}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={statusBusy}
+                  className={"min-h-[44px] " + focusable}
+                  style={{
+                    borderRadius: 3,
+                    outlineColor: brand.accentColor,
+                    opacity: statusBusy ? 0.72 : 1,
+                  }}
+                  onClick={handleStatusToggle}
+                >
+                  {statusBusy ? "Saving" : completed ? "Reopen task" : "Mark complete"}
+                </Button>
+                {statusError ? (
+                  <p
+                    role="alert"
+                    className="w-full text-[12px] font-medium"
+                    style={{ color: brand.accentColor }}
+                  >
+                    {statusError}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
 
             {isEdit && loadState === "loading" ? (
               <p className="mt-6 text-[13px]" style={{ color: brand.neutralColor }}>

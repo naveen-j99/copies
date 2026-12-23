@@ -90,3 +90,9 @@ class TaskUpdate(ApiModel):
     title: str
     notes: str | None = None
     due_date: str | None = None
+
+
+class TaskStatusUpdate(ApiModel):
+    """PATCH /tasks/{id}/status: marks a task complete or reopens it (AC-013, AC-014)."""
+
+    completed: bool

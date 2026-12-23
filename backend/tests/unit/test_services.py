@@ -24,6 +24,7 @@ from app.services import (
     is_session_active,
     session_idle_timeout,
     update_task,
+    update_task_status,
 )
 
 
@@ -208,5 +209,57 @@ def test_ac011_update_task_is_none_for_an_unknown_id(db_session: Session, owner_
             notes=None,
             due_date=None,
         )
+        is None
+    )
+
+
+def test_ac013_marks_a_not_completed_task_complete(db_session: Session, owner_id: str) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Buy groceries", notes=None, due_date=None
+    )
+    assert row.completed is False
+    updated = update_task_status(db_session, user_id=owner_id, task_id=row.id, completed=True)
+    assert updated is not None
+    assert updated.completed is True
+    fetched = get_task(db_session, user_id=owner_id, task_id=row.id)
+    assert fetched is not None
+    assert fetched.completed is True
+
+
+def test_ac013_marking_an_unknown_task_complete_is_none(db_session: Session, owner_id: str) -> None:
+    assert (
+        update_task_status(db_session, user_id=owner_id, task_id=str(uuid4()), completed=True)
+        is None
+    )
+
+
+def test_ac013_marking_another_owners_task_complete_is_none(
+    db_session: Session, owner_id: str
+) -> None:
+    other_email = f"owner-{uuid4().hex[:12]}@example.com"
+    pw = secrets.token_urlsafe(16)
+    ensure_user(db_session, email=other_email, password=pw, role=USER_ROLE)
+    other = find_user(db_session, other_email)
+    assert other is not None
+    row = create_task(db_session, user_id=other.id, title="Theirs", notes=None, due_date=None)
+    assert update_task_status(db_session, user_id=owner_id, task_id=row.id, completed=True) is None
+
+
+def test_ac014_reopens_a_completed_task(db_session: Session, owner_id: str) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Pay electricity bill", notes=None, due_date=None
+    )
+    update_task_status(db_session, user_id=owner_id, task_id=row.id, completed=True)
+    reopened = update_task_status(db_session, user_id=owner_id, task_id=row.id, completed=False)
+    assert reopened is not None
+    assert reopened.completed is False
+    fetched = get_task(db_session, user_id=owner_id, task_id=row.id)
+    assert fetched is not None
+    assert fetched.completed is False
+
+
+def test_ac014_reopening_an_unknown_task_is_none(db_session: Session, owner_id: str) -> None:
+    assert (
+        update_task_status(db_session, user_id=owner_id, task_id=str(uuid4()), completed=False)
         is None
     )

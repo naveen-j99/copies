@@ -162,9 +162,32 @@ export default function Screen() {
     return true;
   });
 
+  // AC-013/AC-014: marking a task complete or reopening it is saved through
+  // PATCH /tasks/{id}/status. The row flips back if the call fails.
   function toggle(t) {
-    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, completed: !x.completed } : x)));
-    setToast(t.completed ? "Reopened “" + t.title + "”." : "Marked “" + t.title + "” complete.");
+    const nextCompleted = !t.completed;
+    setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, completed: nextCompleted } : x)));
+    api
+      .PATCH("/tasks/{id}/status", {
+        params: { path: { id: t.id } },
+        body: { completed: nextCompleted },
+      })
+      .then(({ data, error }) => {
+        if (error || !data) {
+          setTasks((prev) =>
+            prev.map((x) => (x.id === t.id ? { ...x, completed: t.completed } : x)),
+          );
+          setToast("Could not save that change. Try again.");
+          return;
+        }
+        setToast(
+          nextCompleted ? "Marked “" + t.title + "” complete." : "Reopened “" + t.title + "”.",
+        );
+      })
+      .catch(() => {
+        setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, completed: t.completed } : x)));
+        setToast("Could not save that change. Try again.");
+      });
   }
   function dismissReminder(t) {
     setTasks((prev) =>
@@ -688,6 +711,7 @@ export default function Screen() {
                                   {(b === "today" || b === "soon") && !t.completed && (
                                     <Badge>Due soon</Badge>
                                   )}
+                                  {t.completed && <Badge variant="accent">Completed</Badge>}
                                 </span>
                               </span>
                               <span className="flex shrink-0 gap-[6px]">

@@ -10,6 +10,7 @@ vi.mock("@/api/client", () => ({
     GET: vi.fn(),
     POST: vi.fn(),
     PUT: vi.fn(),
+    PATCH: vi.fn(),
   },
 }));
 
@@ -197,5 +198,118 @@ describe("Task detail: edit a task", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("A title is required.");
     expect(api.PUT).not.toHaveBeenCalled();
+  });
+});
+
+describe("Task detail: mark complete or reopen", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PATCH).mockReset();
+  });
+
+  it("[AC-013] marks an open task complete and visually distinguishes it from open tasks", async () => {
+    const taskId = crypto.randomUUID();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: true,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderEditScreen(taskId);
+
+    expect(await screen.findByText("This task is not completed.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark complete" }));
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: taskId } },
+        body: { completed: true },
+      }),
+    );
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reopen task" })).toBeInTheDocument();
+  });
+
+  it("[AC-014] reopens a completed task and returns it to the not-completed state", async () => {
+    const taskId = crypto.randomUUID();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: true,
+      },
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderEditScreen(taskId);
+
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen task" }));
+
+    await waitFor(() =>
+      expect(api.PATCH).toHaveBeenCalledWith("/tasks/{id}/status", {
+        params: { path: { id: taskId } },
+        body: { completed: false },
+      }),
+    );
+    expect(await screen.findByText("This task is not completed.")).toBeInTheDocument();
+  });
+
+  it("[AC-013] shows a message and keeps the task open when marking it complete fails", async () => {
+    const taskId = crypto.randomUUID();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    vi.mocked(api.PATCH).mockResolvedValue({
+      data: undefined,
+      error: { detail: "Could not reach the server." },
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderEditScreen(taskId);
+
+    expect(await screen.findByText("This task is not completed.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Mark complete" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not mark this task complete. Try again.",
+    );
+    expect(screen.getByText("This task is not completed.")).toBeInTheDocument();
   });
 });

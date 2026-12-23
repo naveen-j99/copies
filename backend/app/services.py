@@ -159,3 +159,18 @@ def update_task(
     row.updated_at = datetime.now(UTC)
     db.flush()
     return row
+
+
+def update_task_status(
+    db: DbSession, *, user_id: str, task_id: str, completed: bool
+) -> Task | None:
+    """AC-013: marks a not-completed task complete. AC-014: reopens a completed task
+    back to not-completed. Returns None when the task does not exist, or belongs to
+    another owner."""
+    row = get_task(db, user_id=user_id, task_id=task_id)
+    if row is None:
+        return None
+    row.completed = completed
+    row.updated_at = datetime.now(UTC)
+    db.flush()
+    return row

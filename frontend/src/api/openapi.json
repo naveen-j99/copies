@@ -295,6 +295,70 @@
         }
       }
     },
+    "/tasks/{id}/status": {
+      "patch": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Update Task Status",
+        "description": "AC-013: marks a not-completed task complete. AC-014: reopens a completed task\nback to not-completed.",
+        "operationId": "update_task_status_tasks__id__status_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskStatusUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "Task not found."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -481,6 +545,20 @@
         ],
         "title": "TaskRead",
         "description": "GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's\nown tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."
+      },
+      "TaskStatusUpdate": {
+        "properties": {
+          "completed": {
+            "type": "boolean",
+            "title": "Completed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "completed"
+        ],
+        "title": "TaskStatusUpdate",
+        "description": "PATCH /tasks/{id}/status: marks a task complete or reopens it (AC-013, AC-014)."
       },
       "TaskUpdate": {
         "properties": {

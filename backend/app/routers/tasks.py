@@ -19,11 +19,12 @@ from app.auth import current_user
 from app.database import get_db
 from app.errors import NOT_SIGNED_IN, TASK_NOT_FOUND, TITLE_REQUIRED
 from app.models import Task, User
-from app.schemas import TaskCreate, TaskRead, TaskUpdate
+from app.schemas import TaskCreate, TaskRead, TaskStatusUpdate, TaskUpdate
 from app.services import create_task as create_task_record
 from app.services import get_task as get_task_record
 from app.services import list_tasks as list_task_records
 from app.services import update_task as update_task_record
+from app.services import update_task_status as update_task_status_record
 
 router = APIRouter(tags=["Tasks"])
 
@@ -131,6 +132,29 @@ def update_task(
         )
     except ValueError as exc:
         raise HTTPException(TITLE_REQUIRED.status_code, TITLE_REQUIRED.message) from exc
+    if row is None:
+        raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
+    session.commit()
+    return _to_read(row)
+
+
+@router.patch(
+    "/tasks/{id}/status",
+    response_model=TaskRead,
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.message},
+        TASK_NOT_FOUND.status_code: {"description": TASK_NOT_FOUND.message},
+    },
+)
+def update_task_status(
+    id: str,
+    body: TaskStatusUpdate,
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> TaskRead:
+    """AC-013: marks a not-completed task complete. AC-014: reopens a completed task
+    back to not-completed."""
+    row = update_task_status_record(session, user_id=user.id, task_id=id, completed=body.completed)
     if row is None:
         raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
     session.commit()
