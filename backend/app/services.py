@@ -122,3 +122,40 @@ def list_tasks(db: DbSession, *, user_id: str) -> list[Task]:
     return list(
         db.scalars(select(Task).where(Task.user_id == user_id).order_by(Task.created_at)).all()
     )
+
+
+def get_task(db: DbSession, *, user_id: str, task_id: str) -> Task | None:
+    """AC-011: fetch a single task owned by the signed-in owner. Returns None when the
+    task does not exist, or belongs to another owner: the two cases never resolve
+    differently (US-005 keeps the generic not-found error)."""
+    row = db.get(Task, task_id)
+    if row is None or row.user_id != user_id:
+        return None
+    return row
+
+
+def update_task(
+    db: DbSession,
+    *,
+    user_id: str,
+    task_id: str,
+    title: str,
+    notes: str | None,
+    due_date: str | None,
+) -> Task | None:
+    """AC-011: edit a task's title, notes and due date, and return the updated row.
+    AC-012: a missing or blank title is rejected and nothing is saved. Returns None
+    when the task does not exist, or belongs to another owner."""
+    row = get_task(db, user_id=user_id, task_id=task_id)
+    if row is None:
+        return None
+    cleaned_title = title.strip()
+    if not cleaned_title:
+        raise ValueError("A title is required.")
+    due = parse_due_date(due_date)
+    row.title = cleaned_title
+    row.notes = notes
+    row.due_date = due
+    row.updated_at = datetime.now(UTC)
+    db.flush()
+    return row

@@ -186,6 +186,115 @@
         ]
       }
     },
+    "/tasks/{id}": {
+      "get": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Get Task",
+        "description": "AC-011: fetch a single task owned by the signed-in owner.",
+        "operationId": "get_task_tasks__id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "Task not found."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Tasks"
+        ],
+        "summary": "Update Task",
+        "description": "AC-011: edit a task's title, notes and due date. AC-012: a cleared title is\nrejected and the task keeps its original details.",
+        "operationId": "update_task_tasks__id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in first."
+          },
+          "404": {
+            "description": "Task not found."
+          },
+          "422": {
+            "description": "A title is required."
+          }
+        }
+      }
+    },
     "/health": {
       "get": {
         "summary": "Health",
@@ -371,7 +480,43 @@
           "completed"
         ],
         "title": "TaskRead",
-        "description": "GET /tasks and POST /tasks: one of the owner's own tasks, as created or listed\n(AC-008, AC-010)."
+        "description": "GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's\nown tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."
+      },
+      "TaskUpdate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "dueDate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duedate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "TaskUpdate",
+        "description": "PUT /tasks/{id}: the task's edited title, notes and due date. Title is required\n(AC-012); notes and due date may be cleared by sending null."
       },
       "ValidationError": {
         "properties": {

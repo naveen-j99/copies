@@ -1,6 +1,7 @@
 // @ts-nocheck -- generated from the approved design under its JS runtime contract; not hand-written TypeScript.
 
 import React from "react";
+import { useParams } from "react-router-dom";
 
 import * as UI from "@/lib/ui";
 import { Icons } from "@/lib/icons";
@@ -18,23 +19,57 @@ const CARD_SHADOW = "rgba(16, 41, 45, 0.08) 0px 1px 2px 0px, rgb(226, 224, 214) 
 // US-004: creating a task. Title is required (AC-009). Notes and the due date are
 // optional (AC-008, AC-010): leaving the due date blank saves the task with no due
 // date rather than rejecting the save.
+//
+// US-005: when the screen is reached with a task id, it loads that task with GET
+// /tasks/{id} and edits it in place -- saving with PUT /tasks/{id} instead of creating
+// a new one. AC-011: changing the title, notes or due date and saving carries the new
+// details back to the list. AC-012: clearing the title and saving leaves the task
+// untouched and shows a title-required message, the same as when creating a task.
 export default function Screen() {
   const navigate = useNavigate();
+  const { id } = useParams();
+  const isEdit = Boolean(id);
   const [title, setTitle] = React.useState("");
   const [notes, setNotes] = React.useState("");
   const [dueDate, setDueDate] = React.useState("");
   const [titleError, setTitleError] = React.useState(null);
   const [formError, setFormError] = React.useState(null);
   const [status, setStatus] = React.useState("idle"); // idle | submitting
+  const [loadState, setLoadState] = React.useState(isEdit ? "loading" : "ready"); // loading | ready | error
 
   const busy = status === "submitting";
+
+  React.useEffect(() => {
+    if (!isEdit) return;
+    let active = true;
+    setLoadState("loading");
+    api
+      .GET("/tasks/{id}", { params: { path: { id } } })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error || !data) {
+          setLoadState("error");
+          return;
+        }
+        setTitle(data.title);
+        setNotes(data.notes || "");
+        setDueDate(data.dueDate || "");
+        setLoadState("ready");
+      })
+      .catch(() => {
+        if (active) setLoadState("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, isEdit]);
 
   async function handleSubmit(event) {
     event.preventDefault();
     if (busy) return;
     const trimmedTitle = title.trim();
     if (!trimmedTitle) {
-      // AC-009: without a title the task is not saved -- no call is made at all.
+      // AC-009 / AC-012: without a title the task is not saved -- no call is made at all.
       setTitleError("A title is required.");
       return;
     }
@@ -43,16 +78,21 @@ export default function Screen() {
     setStatus("submitting");
     const trimmedNotes = notes.trim();
     const trimmedDueDate = dueDate.trim();
-    const { data, error } = await api.POST("/tasks", {
-      body: {
-        title: trimmedTitle,
-        notes: trimmedNotes ? trimmedNotes : null,
-        dueDate: trimmedDueDate ? trimmedDueDate : null,
-      },
-    });
+    const body = {
+      title: trimmedTitle,
+      notes: trimmedNotes ? trimmedNotes : null,
+      dueDate: trimmedDueDate ? trimmedDueDate : null,
+    };
+    const { data, error } = isEdit
+      ? await api.PUT("/tasks/{id}", { params: { path: { id } }, body })
+      : await api.POST("/tasks", { body });
     if (error || !data) {
       setStatus("idle");
-      setFormError("Could not save this task. Try again.");
+      setFormError(
+        isEdit
+          ? "Could not save these changes. Try again."
+          : "Could not save this task. Try again.",
+      );
       return;
     }
     setStatus("idle");
@@ -86,12 +126,37 @@ export default function Screen() {
               className="text-[28px] font-semibold leading-tight"
               style={{ fontFamily: brand.fontHeading }}
             >
-              Write a new task
+              {isEdit ? "Edit task" : "Write a new task"}
             </h1>
             <p className="mt-2 text-[13px]" style={{ color: brand.neutralColor }}>
               A title is required. Notes and a due date are optional -- leave the due date blank and
               the task is saved with no due date.
             </p>
+
+            {isEdit && loadState === "loading" ? (
+              <p className="mt-6 text-[13px]" style={{ color: brand.neutralColor }}>
+                Loading this task&hellip;
+              </p>
+            ) : null}
+
+            {isEdit && loadState === "error" ? (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-3 px-3 py-3"
+                style={{
+                  backgroundColor: "rgba(12, 47, 53, 0.08)",
+                  border: "1px solid " + brand.accentColor,
+                  borderRadius: 3,
+                }}
+              >
+                <AlertCircle
+                  size={16}
+                  aria-hidden="true"
+                  style={{ color: brand.accentColor, marginTop: 2 }}
+                />
+                <p className="text-[13px]">Could not load this task. Try again.</p>
+              </div>
+            ) : null}
 
             {formError ? (
               <div
@@ -112,92 +177,94 @@ export default function Screen() {
               </div>
             ) : null}
 
-            <form onSubmit={handleSubmit} noValidate className="mt-6">
-              <div>
-                <Label htmlFor="task-title">Title *</Label>
-                <Input
-                  id="task-title"
-                  name="title"
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Send Q4 VAT return"
-                  aria-invalid={titleError ? "true" : undefined}
-                  aria-describedby={titleError ? "task-title-error" : undefined}
-                  className={"mt-2 min-h-[44px] " + focusable}
-                  style={{ ...fieldStyle(Boolean(titleError)), outlineColor: brand.accentColor }}
-                />
-                {titleError ? (
-                  <p
-                    id="task-title-error"
-                    role="alert"
-                    className="mt-2 text-[12px] font-medium"
-                    style={{ color: brand.accentColor }}
-                  >
-                    {titleError}
+            {(!isEdit || loadState === "ready") && (
+              <form onSubmit={handleSubmit} noValidate className="mt-6">
+                <div>
+                  <Label htmlFor="task-title">Title *</Label>
+                  <Input
+                    id="task-title"
+                    name="title"
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="Send Q4 VAT return"
+                    aria-invalid={titleError ? "true" : undefined}
+                    aria-describedby={titleError ? "task-title-error" : undefined}
+                    className={"mt-2 min-h-[44px] " + focusable}
+                    style={{ ...fieldStyle(Boolean(titleError)), outlineColor: brand.accentColor }}
+                  />
+                  {titleError ? (
+                    <p
+                      id="task-title-error"
+                      role="alert"
+                      className="mt-2 text-[12px] font-medium"
+                      style={{ color: brand.accentColor }}
+                    >
+                      {titleError}
+                    </p>
+                  ) : null}
+                </div>
+
+                <div className="mt-6">
+                  <Label htmlFor="task-notes">Notes</Label>
+                  <Textarea
+                    id="task-notes"
+                    name="notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Context, links, who to chase"
+                    className={"mt-2 " + focusable}
+                    style={{ borderColor: LINE, outlineColor: brand.accentColor }}
+                  />
+                </div>
+
+                <div className="mt-6">
+                  <Label htmlFor="task-due-date">Due date</Label>
+                  <p className="mt-1 text-[12px]" style={{ color: brand.neutralColor }}>
+                    Optional. Use the format 2026-12-23. Leave it blank for no due date.
                   </p>
-                ) : null}
-              </div>
+                  <Input
+                    id="task-due-date"
+                    name="dueDate"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    placeholder="2026-12-23"
+                    className={"mt-2 min-h-[44px] " + focusable}
+                    style={{ borderColor: LINE, outlineColor: brand.accentColor }}
+                  />
+                </div>
 
-              <div className="mt-6">
-                <Label htmlFor="task-notes">Notes</Label>
-                <Textarea
-                  id="task-notes"
-                  name="notes"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Context, links, who to chase"
-                  className={"mt-2 " + focusable}
-                  style={{ borderColor: LINE, outlineColor: brand.accentColor }}
-                />
-              </div>
-
-              <div className="mt-6">
-                <Label htmlFor="task-due-date">Due date</Label>
-                <p className="mt-1 text-[12px]" style={{ color: brand.neutralColor }}>
-                  Optional. Use the format 2026-12-23. Leave it blank for no due date.
-                </p>
-                <Input
-                  id="task-due-date"
-                  name="dueDate"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  placeholder="2026-12-23"
-                  className={"mt-2 min-h-[44px] " + focusable}
-                  style={{ borderColor: LINE, outlineColor: brand.accentColor }}
-                />
-              </div>
-
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Button
-                  type="submit"
-                  disabled={busy}
-                  className={"min-h-[44px] " + focusable}
-                  style={{
-                    backgroundColor: brand.primaryColor,
-                    color: brand.backgroundColor,
-                    borderRadius: 3,
-                    opacity: busy ? 0.72 : 1,
-                    outlineColor: brand.accentColor,
-                  }}
-                >
-                  <Plus size={14} aria-hidden="true" />
-                  {busy ? "Saving" : "Create task"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className={"min-h-[44px] " + focusable}
-                  style={{
-                    color: brand.primaryColor,
-                    borderRadius: 3,
-                    outlineColor: brand.accentColor,
-                  }}
-                  onClick={() => navigate("tasks")}
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
+                <div className="mt-8 flex flex-wrap gap-3">
+                  <Button
+                    type="submit"
+                    disabled={busy}
+                    className={"min-h-[44px] " + focusable}
+                    style={{
+                      backgroundColor: brand.primaryColor,
+                      color: brand.backgroundColor,
+                      borderRadius: 3,
+                      opacity: busy ? 0.72 : 1,
+                      outlineColor: brand.accentColor,
+                    }}
+                  >
+                    {isEdit ? null : <Plus size={14} aria-hidden="true" />}
+                    {busy ? "Saving" : isEdit ? "Save changes" : "Create task"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={"min-h-[44px] " + focusable}
+                    style={{
+                      color: brand.primaryColor,
+                      borderRadius: 3,
+                      outlineColor: brand.accentColor,
+                    }}
+                    onClick={() => navigate("tasks")}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            )}
           </CardContent>
         </Card>
       </div>

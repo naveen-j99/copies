@@ -5,15 +5,25 @@ inactivity. These exercise `is_session_active` and friends directly, against an
 in-memory session row, with no HTTP layer and no database required.
 """
 
+import secrets
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
+from app.auth import USER_ROLE, ensure_user, find_user
+from app.database import Base
 from app.models import Session as SessionRecord
 from app.services import (
     DEFAULT_SESSION_IDLE_TIMEOUT_MINUTES,
+    create_task,
+    get_task,
     is_session_active,
     session_idle_timeout,
+    update_task,
 )
 
 
@@ -99,3 +109,104 @@ def test_configured_services_reports_whether_its_variable_is_set(
 
     monkeypatch.setenv("REDIS_URL", "redis://example:6379/0")
     assert configured_services()["redis-queue"] is True
+
+
+@pytest.fixture
+def db_session() -> Iterator[Session]:
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+    with Session(engine, autoflush=False, expire_on_commit=False) as session:
+        yield session
+    engine.dispose()
+
+
+@pytest.fixture
+def owner_id(db_session: Session) -> str:
+    email = f"owner-{uuid4().hex[:12]}@example.com"
+    pw = secrets.token_urlsafe(16)
+    ensure_user(db_session, email=email, password=pw, role=USER_ROLE)
+    user = find_user(db_session, email)
+    assert user is not None
+    return user.id
+
+
+def test_ac011_updates_the_title_notes_and_due_date(db_session: Session, owner_id: str) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Buy groceries", notes="Milk, eggs", due_date=None
+    )
+    updated = update_task(
+        db_session,
+        user_id=owner_id,
+        task_id=row.id,
+        title="Buy groceries and bread",
+        notes="Milk, eggs, bread",
+        due_date="2027-01-06",
+    )
+    assert updated is not None
+    assert updated.title == "Buy groceries and bread"
+    assert updated.notes == "Milk, eggs, bread"
+    assert updated.due_date is not None
+    assert updated.due_date.date().isoformat() == "2027-01-06"
+
+
+def test_ac011_get_task_fetches_the_owners_task(db_session: Session, owner_id: str) -> None:
+    row = create_task(db_session, user_id=owner_id, title="Pay rent", notes=None, due_date=None)
+    fetched = get_task(db_session, user_id=owner_id, task_id=row.id)
+    assert fetched is not None
+    assert fetched.id == row.id
+
+
+def test_ac011_get_task_is_none_for_another_owners_task(db_session: Session, owner_id: str) -> None:
+    other_email = f"owner-{uuid4().hex[:12]}@example.com"
+    pw = secrets.token_urlsafe(16)
+    ensure_user(db_session, email=other_email, password=pw, role=USER_ROLE)
+    other = find_user(db_session, other_email)
+    assert other is not None
+    row = create_task(db_session, user_id=other.id, title="Theirs", notes=None, due_date=None)
+    assert get_task(db_session, user_id=owner_id, task_id=row.id) is None
+
+
+def test_ac011_get_task_is_none_for_an_unknown_id(db_session: Session, owner_id: str) -> None:
+    assert get_task(db_session, user_id=owner_id, task_id=str(uuid4())) is None
+
+
+def test_ac012_rejects_a_cleared_title(db_session: Session, owner_id: str) -> None:
+    row = create_task(db_session, user_id=owner_id, title="Pay rent", notes=None, due_date=None)
+    with pytest.raises(ValueError):
+        update_task(
+            db_session, user_id=owner_id, task_id=row.id, title="", notes=None, due_date=None
+        )
+
+
+def test_ac012_no_change_is_saved_when_the_title_is_cleared(
+    db_session: Session, owner_id: str
+) -> None:
+    row = create_task(
+        db_session, user_id=owner_id, title="Pay rent", notes="Due monthly", due_date=None
+    )
+    with pytest.raises(ValueError):
+        update_task(
+            db_session,
+            user_id=owner_id,
+            task_id=row.id,
+            title="   ",
+            notes="Due monthly",
+            due_date=None,
+        )
+    fetched = get_task(db_session, user_id=owner_id, task_id=row.id)
+    assert fetched is not None
+    assert fetched.title == "Pay rent"
+
+
+def test_ac011_update_task_is_none_for_an_unknown_id(db_session: Session, owner_id: str) -> None:
+    assert (
+        update_task(
+            db_session,
+            user_id=owner_id,
+            task_id=str(uuid4()),
+            title="Anything",
+            notes=None,
+            due_date=None,
+        )
+        is None
+    )

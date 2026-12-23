@@ -9,6 +9,7 @@ vi.mock("@/api/client", () => ({
   api: {
     GET: vi.fn(),
     POST: vi.fn(),
+    PUT: vi.fn(),
   },
 }));
 
@@ -17,6 +18,19 @@ function renderScreen() {
     <MemoryRouter initialEntries={["/task-detail"]}>
       <Routes>
         <Route path="/task-detail" element={<Screen />} />
+        <Route path="/task-detail/:id" element={<Screen />} />
+        <Route path="/tasks" element={<div>Tasks dashboard</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+function renderEditScreen(id: string) {
+  return render(
+    <MemoryRouter initialEntries={["/task-detail/" + id]}>
+      <Routes>
+        <Route path="/task-detail" element={<Screen />} />
+        <Route path="/task-detail/:id" element={<Screen />} />
         <Route path="/tasks" element={<div>Tasks dashboard</div>} />
       </Routes>
     </MemoryRouter>,
@@ -99,5 +113,89 @@ describe("Task detail: create a task", () => {
       }),
     );
     await waitFor(() => expect(screen.getByText("Tasks dashboard")).toBeInTheDocument());
+  });
+});
+
+describe("Task detail: edit a task", () => {
+  beforeEach(() => {
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PUT).mockReset();
+  });
+
+  it("[AC-011] loads the task, saves the changed title, notes and due date, and returns to the task list", async () => {
+    const taskId = crypto.randomUUID();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: "Chase Mirela for the invoice",
+        dueDate: "2026-12-23",
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    vi.mocked(api.PUT).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return to HMRC",
+        notes: "Chase Priya for the invoice",
+        dueDate: "2026-12-30",
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderEditScreen(taskId);
+
+    await waitFor(() =>
+      expect(api.GET).toHaveBeenCalledWith("/tasks/{id}", { params: { path: { id: taskId } } }),
+    );
+    expect(await screen.findByDisplayValue("Send Q4 VAT return")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Title *"));
+    await user.type(screen.getByLabelText("Title *"), "Send Q4 VAT return to HMRC");
+    await user.clear(screen.getByLabelText("Notes"));
+    await user.type(screen.getByLabelText("Notes"), "Chase Priya for the invoice");
+    await user.clear(screen.getByLabelText("Due date"));
+    await user.type(screen.getByLabelText("Due date"), "2026-12-30");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() =>
+      expect(api.PUT).toHaveBeenCalledWith("/tasks/{id}", {
+        params: { path: { id: taskId } },
+        body: {
+          title: "Send Q4 VAT return to HMRC",
+          notes: "Chase Priya for the invoice",
+          dueDate: "2026-12-30",
+        },
+      }),
+    );
+    await waitFor(() => expect(screen.getByText("Tasks dashboard")).toBeInTheDocument());
+  });
+
+  it("[AC-012] shows a title-required message and never saves when the title is cleared", async () => {
+    const taskId = crypto.randomUUID();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    const { default: userEvent } = await import("@testing-library/user-event");
+    const user = userEvent.setup();
+    renderEditScreen(taskId);
+
+    expect(await screen.findByDisplayValue("Send Q4 VAT return")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Title *"));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("A title is required.");
+    expect(api.PUT).not.toHaveBeenCalled();
   });
 });

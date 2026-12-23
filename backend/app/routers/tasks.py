@@ -17,11 +17,13 @@ from sqlalchemy.orm import Session
 
 from app.auth import current_user
 from app.database import get_db
-from app.errors import NOT_SIGNED_IN, TITLE_REQUIRED
+from app.errors import NOT_SIGNED_IN, TASK_NOT_FOUND, TITLE_REQUIRED
 from app.models import Task, User
-from app.schemas import TaskCreate, TaskRead
+from app.schemas import TaskCreate, TaskRead, TaskUpdate
 from app.services import create_task as create_task_record
+from app.services import get_task as get_task_record
 from app.services import list_tasks as list_task_records
+from app.services import update_task as update_task_record
 
 router = APIRouter(tags=["Tasks"])
 
@@ -77,5 +79,59 @@ def create_task(
         )
     except ValueError as exc:
         raise HTTPException(TITLE_REQUIRED.status_code, TITLE_REQUIRED.message) from exc
+    session.commit()
+    return _to_read(row)
+
+
+@router.get(
+    "/tasks/{id}",
+    response_model=TaskRead,
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.message},
+        TASK_NOT_FOUND.status_code: {"description": TASK_NOT_FOUND.message},
+    },
+)
+def get_task(
+    id: str,
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> TaskRead:
+    """AC-011: fetch a single task owned by the signed-in owner."""
+    row = get_task_record(session, user_id=user.id, task_id=id)
+    if row is None:
+        raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
+    return _to_read(row)
+
+
+@router.put(
+    "/tasks/{id}",
+    response_model=TaskRead,
+    responses={
+        NOT_SIGNED_IN.status_code: {"description": NOT_SIGNED_IN.message},
+        TASK_NOT_FOUND.status_code: {"description": TASK_NOT_FOUND.message},
+        TITLE_REQUIRED.status_code: {"description": TITLE_REQUIRED.message},
+    },
+)
+def update_task(
+    id: str,
+    body: TaskUpdate,
+    user: Annotated[User, Depends(current_user)],
+    session: Annotated[Session, Depends(get_db)],
+) -> TaskRead:
+    """AC-011: edit a task's title, notes and due date. AC-012: a cleared title is
+    rejected and the task keeps its original details."""
+    try:
+        row = update_task_record(
+            session,
+            user_id=user.id,
+            task_id=id,
+            title=body.title,
+            notes=body.notes,
+            due_date=body.due_date,
+        )
+    except ValueError as exc:
+        raise HTTPException(TITLE_REQUIRED.status_code, TITLE_REQUIRED.message) from exc
+    if row is None:
+        raise HTTPException(TASK_NOT_FOUND.status_code, TASK_NOT_FOUND.message)
     session.commit()
     return _to_read(row)

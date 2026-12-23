@@ -95,6 +95,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/tasks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task
+         * @description AC-011: fetch a single task owned by the signed-in owner.
+         */
+        get: operations["get_task_tasks__id__get"];
+        /**
+         * Update Task
+         * @description AC-011: edit a task's title, notes and due date. AC-012: a cleared title is
+         *     rejected and the task keeps its original details.
+         */
+        put: operations["update_task_tasks__id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -183,8 +208,8 @@ export interface components {
         };
         /**
          * TaskRead
-         * @description GET /tasks and POST /tasks: one of the owner's own tasks, as created or listed
-         *     (AC-008, AC-010).
+         * @description GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
+         *     own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011).
          */
         TaskRead: {
             /** Id */
@@ -197,6 +222,19 @@ export interface components {
             dueDate?: string | null;
             /** Completed */
             completed: boolean;
+        };
+        /**
+         * TaskUpdate
+         * @description PUT /tasks/{id}: the task's edited title, notes and due date. Title is required
+         *     (AC-012); notes and due date may be cleared by sending null.
+         */
+        TaskUpdate: {
+            /** Title */
+            title: string;
+            /** Notes */
+            notes?: string | null;
+            /** Duedate */
+            dueDate?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -361,6 +399,98 @@ export interface operations {
             };
             /** @description Sign in first. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A title is required. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_task_tasks__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_task_tasks__id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskRead"];
+                };
+            };
+            /** @description Sign in first. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Task not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

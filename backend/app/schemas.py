@@ -73,11 +73,20 @@ class TaskCreate(ApiModel):
 
 
 class TaskRead(ApiModel):
-    """GET /tasks and POST /tasks: one of the owner's own tasks, as created or listed
-    (AC-008, AC-010)."""
+    """GET /tasks, GET /tasks/{id}, POST /tasks and PUT /tasks/{id}: one of the owner's
+    own tasks, as created, fetched, listed or edited (AC-008, AC-010, AC-011)."""
 
     id: str
     title: str
     notes: str | None = None
     due_date: str | None = None
     completed: bool
+
+
+class TaskUpdate(ApiModel):
+    """PUT /tasks/{id}: the task's edited title, notes and due date. Title is required
+    (AC-012); notes and due date may be cleared by sending null."""
+
+    title: str
+    notes: str | None = None
+    due_date: str | None = None
