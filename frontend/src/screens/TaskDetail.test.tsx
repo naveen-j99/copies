@@ -411,3 +411,48 @@ describe("Task detail: delete a task", () => {
     expect(screen.getByDisplayValue("Send Q4 VAT return")).toBeInTheDocument();
   });
 });
+
+describe("Task detail: small phone screens", () => {
+  beforeEach(() => {
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PUT).mockReset();
+    vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+  });
+
+  it("[AC-022] fits the card to the viewport instead of a fixed width wider than a small phone", () => {
+    renderScreen();
+    const card = screen
+      .getByRole("heading", { name: "Write a new task" })
+      .closest(".max-w-\\[720px\\]");
+    expect(card).not.toBeNull();
+    expect(card?.className).toMatch(/\bw-full\b|\bmx-auto\b/);
+  });
+
+  it("[AC-023] keeps the create control at a 44px touch target", () => {
+    renderScreen();
+    const createButton = screen.getByRole("button", { name: "Create task" });
+    expect(createButton.className).toMatch(/min-h-\[44px\]/);
+  });
+
+  it("[AC-023] keeps the complete and delete controls reachable at a 44px touch target", async () => {
+    const taskId = crypto.randomUUID();
+    vi.mocked(api.GET).mockResolvedValue({
+      data: {
+        id: taskId,
+        title: "Send Q4 VAT return",
+        notes: null,
+        dueDate: null,
+        completed: false,
+      },
+      error: undefined,
+    } as never);
+    renderEditScreen(taskId);
+
+    const markComplete = await screen.findByRole("button", { name: "Mark complete" });
+    expect(markComplete.className).toMatch(/min-h-\[44px\]/);
+    const deleteTask = screen.getByRole("button", { name: /Delete task/ });
+    expect(deleteTask.className).toMatch(/min-h-\[44px\]/);
+  });
+});
