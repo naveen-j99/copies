@@ -16,9 +16,27 @@
   --brand-bg: #f5f4ee;
 }
 
+/* AC-022: the dashboard and task detail screens must read and work on a small
+   phone screen without horizontal scrolling. Guard the viewport itself so no
+   stray fixed-width child can force the page to scroll sideways. */
+html,
+body {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
 body {
   background: var(--brand-background);
   color: var(--brand-fg);
   font-family: var(--brand-font-body);
   -webkit-font-smoothing: antialiased;
+}
+
+/* AC-023: every control that creates, edits, completes or deletes a task keeps a
+   touch-sized hit area on small screens, even where its visible box is smaller. */
+@media (max-width: 640px) {
+  button,
+  [role="button"] {
+    min-height: 44px;
+  }
 }

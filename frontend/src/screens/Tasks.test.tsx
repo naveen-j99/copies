@@ -645,3 +645,76 @@ describe("My tasks", () => {
     expect(screen.getByText("1 task is due now")).toBeInTheDocument();
   });
 });
+
+describe("My tasks: small phone screens", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.mocked(api.POST).mockReset();
+    vi.mocked(api.GET).mockReset();
+    vi.mocked(api.PATCH).mockReset();
+    vi.mocked(api.DELETE).mockReset();
+    mockApiGet({
+      tasks: [
+        {
+          id: "t-600",
+          title: "Renew the parking permit",
+          notes: "Check the council portal",
+          dueDate: "2026-12-20",
+          completed: false,
+        },
+      ],
+    });
+  });
+
+  it("[AC-022] lays the list out in a single column with no fixed width wider than a small phone", async () => {
+    renderScreen();
+    await screen.findByText("Renew the parking permit");
+
+    // The columns that carry the task list and the due-date ladder side by side on
+    // a wide screen collapse to a single column (no lg:* override) until lg:, so a
+    // 360px-wide phone never has to scroll sideways to read either of them.
+    const listSection = screen.getByRole("heading", { name: "Your tasks" }).closest("section");
+    expect(listSection?.className).toMatch(/lg:col-span-2/);
+    expect(listSection?.className).not.toMatch(/\bw-\[\d/);
+
+    // Nothing in the row carries a fixed pixel width that would force a horizontal
+    // scrollbar once the viewport is narrower than that width.
+    const row = screen.getByText("Renew the parking permit").closest("li");
+    expect(row?.innerHTML).not.toMatch(/w-\[[3-9]\d{2}px\]|w-\[\d{4,}px\]/);
+  });
+
+  it("[AC-023] gives the complete checkbox a full 44px touch target, not just its visible box", async () => {
+    renderScreen();
+    await screen.findByText("Renew the parking permit");
+
+    const checkbox = screen.getByRole("checkbox", {
+      name: "Mark Renew the parking permit complete",
+    });
+    const hitArea = checkbox.closest("label");
+    expect(hitArea).not.toBeNull();
+    expect(hitArea?.className).toMatch(/h-\[44px\]/);
+    expect(hitArea?.className).toMatch(/w-\[44px\]/);
+  });
+
+  it("[AC-023] keeps the edit and delete controls at a 44px touch target", async () => {
+    renderScreen();
+    await screen.findByText("Renew the parking permit");
+
+    const editButton = screen.getByRole("button", { name: "Edit Renew the parking permit" });
+    const deleteButton = screen.getByRole("button", {
+      name: "Delete Renew the parking permit",
+    });
+    expect(editButton.className).toMatch(/min-h-\[44px\]/);
+    expect(editButton.className).toMatch(/min-w-\[44px\]/);
+    expect(deleteButton.className).toMatch(/min-h-\[44px\]/);
+    expect(deleteButton.className).toMatch(/min-w-\[44px\]/);
+  });
+
+  it("[AC-023] keeps the New task control reachable with a 44px touch target", async () => {
+    renderScreen();
+    await screen.findByText("Renew the parking permit");
+
+    const newTask = screen.getByRole("button", { name: /New task/ });
+    expect(newTask.className).toMatch(/min-h-\[44px\]/);
+  });
+});

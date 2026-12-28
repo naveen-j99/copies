@@ -282,14 +282,14 @@ export default function Screen() {
           <div className="flex items-center gap-[8px]">
             <Button
               variant="secondary"
-              className={"rounded-full " + FOCUS}
+              className={"min-h-[44px] rounded-full " + FOCUS}
               style={{ outlineColor: brand.primaryColor }}
               onClick={() => setSignOutOpen(true)}
             >
               Sign out
             </Button>
             <Button
-              className={FOCUS}
+              className={"min-h-[44px] " + FOCUS}
               style={{
                 backgroundColor: brand.primaryColor,
                 color: brand.backgroundColor,
@@ -322,7 +322,7 @@ export default function Screen() {
               type="button"
               aria-label="Hide this message"
               title="Hide this message"
-              className={"min-h-[32px] min-w-[32px] " + FOCUS}
+              className={"min-h-[44px] min-w-[44px] " + FOCUS}
               style={{ outlineColor: brand.primaryColor }}
               onClick={() => setToast(null)}
             >
@@ -345,7 +345,7 @@ export default function Screen() {
             </p>
             <div className="mt-[12px] flex gap-[8px]">
               <Button
-                className={FOCUS}
+                className={"min-h-[44px] " + FOCUS}
                 style={{
                   backgroundColor: brand.primaryColor,
                   color: brand.backgroundColor,
@@ -358,7 +358,7 @@ export default function Screen() {
               </Button>
               <Button
                 variant="ghost"
-                className={FOCUS}
+                className={"min-h-[44px] " + FOCUS}
                 style={{ outlineColor: brand.primaryColor }}
                 onClick={() => setView("ready")}
               >
@@ -501,7 +501,7 @@ export default function Screen() {
                     <Clock size={12} aria-hidden="true" /> Synced at {syncedAt}
                     <button
                       type="button"
-                      className={"underline min-h-[32px] " + FOCUS}
+                      className={"underline min-h-[44px] " + FOCUS}
                       style={{ outlineColor: brand.primaryColor }}
                       onClick={() => {
                         setSyncedAt("09:41");
@@ -596,7 +596,7 @@ export default function Screen() {
                         still here. Try again, and if it keeps failing, sign out and back in.
                       </p>
                       <Button
-                        className={"mt-[12px] " + FOCUS}
+                        className={"mt-[12px] min-h-[44px] " + FOCUS}
                         style={{
                           backgroundColor: brand.primaryColor,
                           color: brand.backgroundColor,
@@ -617,7 +617,7 @@ export default function Screen() {
                         description="Nothing is saved yet. Add a task with a title, notes and a due date, and it shows up here with its own due-date marker."
                         action={
                           <Button
-                            className={FOCUS}
+                            className={"min-h-[44px] " + FOCUS}
                             style={{
                               backgroundColor: brand.primaryColor,
                               color: brand.backgroundColor,
@@ -647,7 +647,7 @@ export default function Screen() {
                         action={
                           tasks.length === 0 ? (
                             <Button
-                              className={FOCUS}
+                              className={"min-h-[44px] " + FOCUS}
                               style={{
                                 backgroundColor: brand.primaryColor,
                                 color: brand.backgroundColor,
@@ -661,7 +661,7 @@ export default function Screen() {
                           ) : (
                             <Button
                               variant="secondary"
-                              className={"rounded-full " + FOCUS}
+                              className={"min-h-[44px] rounded-full " + FOCUS}
                               style={{ outlineColor: brand.primaryColor }}
                               onClick={() => {
                                 setStatus("all");
@@ -701,12 +701,15 @@ export default function Screen() {
                             }}
                           >
                             <div className="flex items-start gap-[12px] p-[12px]">
-                              <span className="flex h-[44px] w-[28px] shrink-0 items-center justify-center">
-                                <Label htmlFor={"done-" + t.id} className="sr-only">
+                              <label
+                                htmlFor={"done-" + t.id}
+                                className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center"
+                              >
+                                <span className="sr-only">
                                   {t.completed
                                     ? "Reopen " + t.title
                                     : "Mark " + t.title + " complete"}
-                                </Label>
+                                </span>
                                 <Checkbox
                                   id={"done-" + t.id}
                                   checked={t.completed}
@@ -714,7 +717,7 @@ export default function Screen() {
                                   className={FOCUS}
                                   style={{ outlineColor: brand.primaryColor }}
                                 />
-                              </span>
+                              </label>
                               <span className="min-w-0 grow">
                                 <button
                                   type="button"
@@ -809,14 +812,14 @@ export default function Screen() {
                                 <span className="flex gap-[8px]">
                                   <Button
                                     variant="ghost"
-                                    className={"rounded-full " + FOCUS}
+                                    className={"min-h-[44px] rounded-full " + FOCUS}
                                     style={{ outlineColor: brand.primaryColor }}
                                     onClick={() => setConfirmId(null)}
                                   >
                                     Keep it
                                   </Button>
                                   <Button
-                                    className={"rounded-full " + FOCUS}
+                                    className={"min-h-[44px] rounded-full " + FOCUS}
                                     style={{
                                       backgroundColor: brand.primaryColor,
                                       color: brand.backgroundColor,
@@ -911,7 +914,7 @@ export default function Screen() {
                 {filtersOn && (
                   <Button
                     variant="secondary"
-                    className={"mt-[12px] rounded-full " + FOCUS}
+                    className={"mt-[12px] min-h-[44px] rounded-full " + FOCUS}
                     style={{ outlineColor: brand.primaryColor }}
                     onClick={() => {
                       setStatus("all");
@@ -1001,7 +1004,7 @@ export default function Screen() {
             <div className="mt-[24px] flex justify-end gap-[8px]">
               <Button
                 variant="ghost"
-                className={"rounded-full " + FOCUS}
+                className={"min-h-[44px] rounded-full " + FOCUS}
                 style={{ outlineColor: brand.primaryColor }}
                 onClick={() => setSignOutOpen(false)}
               >
@@ -1009,7 +1012,7 @@ export default function Screen() {
               </Button>
               <Button
                 disabled={signingOut}
-                className={"rounded-full " + FOCUS}
+                className={"min-h-[44px] rounded-full " + FOCUS}
                 style={{
                   backgroundColor: brand.primaryColor,
                   color: brand.backgroundColor,
